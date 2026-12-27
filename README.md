@@ -9,16 +9,18 @@ Flask + PostgreSQL 16 (psycopg 3, no ORM). 16 tables, 59 stored procedures/funct
 
 ```
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-set EV_ADMIN_PASSWORD=<your postgres password>
-python setup_db.py --reset
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:EV_ADMIN_PASSWORD = Read-Host "Enter PostgreSQL password"
+python setup_db.py
 python app.py
 ```
 
-(macOS/Linux: `source .venv/bin/activate` and `export EV_ADMIN_PASSWORD=...`.)
+For macOS/Linux, activate with `source .venv/bin/activate` and set the password with `export EV_ADMIN_PASSWORD=...`.
 
 3. Open http://127.0.0.1:5071
+
+Run `python setup_db.py` once for the initial database setup. On later runs, start with `python app.py`. The `--reset` option deletes and rebuilds the database, so use it only when you intend to discard existing data.
 
 `setup_db.py` creates the database, runs `sql/01` to `sql/07` in order, and sets every demo password to `Demo@123`.
 Internet is needed in the browser for maps (Leaflet), charts (Chart.js), fonts and the QR camera scanner.
