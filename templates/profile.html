@@ -1,0 +1,17 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Profile - EV SmartCharge{% endblock %}
+{% block heading %}Your profile{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:640px">
+  <h3><span>{{ icon('user') }} Account</span></h3>
+  <p class="muted small">{{ me.email }} &middot; {{ me.role|lower|capitalize }} &middot; member since {{ me.created_at|dte }}</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="n">Full name</label><input id="n" name="name" value="{{ me.full_name }}" required></div>
+    <div class="field"><label for="p">Mobile number</label><input id="p" name="phone" value="{{ me.phone }}" inputmode="numeric" required></div>
+    <div class="field"><label for="pw">New password (leave empty to keep it)</label><input id="pw" name="password" type="password" autocomplete="new-password"><p class="hint">At least 8 characters, with a letter and a number.</p></div>
+    <button class="btn btn-primary" type="submit">{{ icon('check') }}Save changes</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block body %}
+<div class="shell">
+  <aside class="side" id="side" aria-label="Sidebar">
+    <a class="logo" href="{{ url_for(home_endpoint) }}"><span class="logo-mark"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>EV SmartCharge</a>
+    <nav>
+      {% for group, items in menu %}
+        <div class="grp">{{ group }}</div>
+        {% for label, endpoint, ic in items %}
+          <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ icon(ic) }}{{ label }}</a>
+        {% endfor %}
+      {% endfor %}
+    </nav>
+    {% if session.get('role') == 'USER' %}
+    <div class="sos"><a href="{{ url_for('emergency') }}">{{ icon('alert') }}Emergency help</a></div>
+    {% endif %}
+  </aside>
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn burger" type="button" id="burger" aria-label="Open menu" aria-controls="side">{{ icon('menu') }}</button>
+      <h1>{% block heading %}{% endblock %}</h1>
+      <div class="sp">
+        <button class="icon-btn" type="button" id="theme" aria-label="Switch light or dark theme">{{ icon('moon') }}</button>
+        <a class="icon-btn" href="{{ url_for('notifications') }}" aria-label="Notifications{% if unread %}, {{ unread }} unread{% endif %}">{{ icon('bell') }}{% if unread %}<span class="dot">{{ unread }}</span>{% endif %}</a>
+        <div class="who"><span class="av">{{ session.get('name','?')[:1] }}</span><span>{{ session.get('name') }}<small>{{ (session.get('role') or '')|lower|capitalize }}</small></span></div>
+        <a class="icon-btn" href="{{ url_for('logout') }}" aria-label="Log out">{{ icon('logout') }}</a>
+      </div>
+    </header>
+    <main class="content">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+{% endblock %}

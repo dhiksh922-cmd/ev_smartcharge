@@ -1,0 +1,118 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, gauge, badge, inr, cells %}
+{% block title %}Dashboard - EV SmartCharge{% endblock %}
+{% block heading %}Good {{ greeting }}, {{ session.get('name','').split(' ')[0] }}{% endblock %}
+{% block content %}
+
+<div class="grid g-main">
+  <section class="panel hero-panel">
+    <h3>
+      <span>{{ icon('battery') }} {{ vehicle.make }} {{ vehicle.model }} <span class="muted small num">&middot; {{ vehicle.reg_no }}</span></span>
+      {% if vehicles|length > 1 %}
+      <form method="get"><label class="sr" for="veh">Vehicle</label>
+        <select id="veh" name="vehicle" onchange="this.form.submit()" style="width:auto;padding:.35em .6em">
+          {% for v in vehicles %}<option value="{{ v.vehicle_id }}" {% if v.vehicle_id == vehicle.vehicle_id %}selected{% endif %}>{{ v.make }} {{ v.model }}</option>{% endfor %}
+        </select></form>
+      {% endif %}
+    </h3>
+    <div class="batt-hero">
+      <div class="pct num">{{ vehicle.battery_pct|round|int }}<small>%</small></div>
+      <div>
+        {{ gauge(vehicle.battery_pct) }}
+        <p class="muted small" style="margin:.6rem 0 0">About <strong class="num" style="color:var(--ink)">{{ vehicle.range_km|round|int }} km</strong> of range left
+          {% if vehicle.soh %}&middot; battery health <strong class="num" style="color:var(--ink)">{{ vehicle.soh|round|int }}%</strong>{% endif %}
+          &middot; read {{ vehicle.read_ago }}</p>
+      </div>
+    </div>
+    {% for t in tips %}<div class="tip {{ 'warn' if t.severity == 'WARN' }}">{{ icon('alert' if t.severity == 'WARN' else 'check') }}<span>{{ t.tip }}</span></div>{% endfor %}
+    <form method="post" action="{{ url_for('battery_log') }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="vehicle_id" value="{{ vehicle.vehicle_id }}">
+      <div><label for="pct">Battery now (%)</label><input id="pct" name="pct" type="number" min="0" max="100" step="1" required></div>
+      <div><label for="odo">Odometer (km)</label><input id="odo" name="odometer" type="number" min="0"></div>
+      <button class="btn btn-blue" type="submit">{{ icon('battery') }}Log battery</button>
+    </form>
+  </section>
+
+  {% if recos %}{% set best = recos[0] %}
+  <section class="panel next-best">
+    <span class="kicker">{{ icon('spark') }} Best match for you</span>
+    <h3>{{ best.name }}</h3>
+    <div class="muted small">{{ icon('pin') }} {{ best.city }} &middot; {{ best.distance_km }} km away</div>
+    {{ cells(best.chargers) }}
+    <p class="muted small" style="margin:.4rem 0 0">{{ best.reason }}</p>
+    <div class="tile-bot"><span>per kWh, {{ best.label|replace('_','-')|lower }} rate</span><b class="num">{{ inr(best.rate) }}</b></div>
+    <div style="display:flex;gap:.6rem;margin-top:1rem;flex-wrap:wrap">
+      <a class="btn btn-green btn-sm" href="{{ url_for('stations') }}">{{ icon('calendar') }}Book a slot</a>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('recommend') }}">See all {{ recos|length }}</a>
+    </div>
+  </section>
+  {% else %}
+  <section class="panel next-best"><div class="empty"><strong>No station in range</strong>Charge a little first, or plan a trip to see stops along the way.</div></section>
+  {% endif %}
+</div>
+
+<div class="grid g-3">
+  <section class="panel">
+    <h3><span>{{ icon('wallet') }} Wallet</span><a class="small" href="{{ url_for('wallet') }}">Top up</a></h3>
+    <div class="kpi" style="border:0;padding:0;background:none">
+      <div class="val num">{{ inr(wallet) }}</div>
+      <div class="sub"><strong class="num">{{ points }}</strong> reward points, worth {{ inr(points * point_value) }}</div>
+    </div>
+  </section>
+  <section class="panel">
+    <h3><span>{{ icon('bolt') }} Active session</span></h3>
+    {% if active %}
+      <div class="sess-live">
+        <div><strong>{{ active.station }}</strong> <span class="muted">&middot; {{ active.charger }}</span></div>
+        <div class="progress" role="progressbar" aria-valuenow="{{ active.progress }}" aria-valuemin="0" aria-valuemax="100"><i style="width:{{ active.progress }}%"></i></div>
+        <div class="small muted num">{{ active.pct }}% now &middot; {{ active.kwh }} kWh &middot; {{ inr(active.cost) }} so far</div>
+        <a class="btn btn-blue btn-sm" href="{{ url_for('active_session') }}" style="justify-self:start">{{ icon('bolt') }}Open session</a>
+      </div>
+    {% else %}
+      <div class="empty" style="padding:.4rem 0"><strong>Not charging</strong>Scan a charger&rsquo;s QR code to start.<br><a class="btn btn-ghost btn-sm" style="margin-top:.7rem" href="{{ url_for('scan') }}">{{ icon('qr') }}Scan QR</a></div>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h3><span>{{ icon('calendar') }} Bookings and queue</span></h3>
+    {% for b in bookings %}
+      <div class="line-item">
+        <div><strong>{{ icon('pin') }} {{ b.station }}</strong><div class="small muted num">{{ b.when }} &middot; {{ b.charger }}</div></div>
+        <div style="text-align:right">{{ badge(b.status) }}<div class="small muted num">{{ inr(b.cost) }}</div></div>
+      </div>
+    {% endfor %}
+    {% for q in queue %}
+      <div class="line-item"><div><strong>{{ icon('queue') }} {{ q.station }}</strong><div class="small muted">Queue position {{ q.pos }} &middot; about {{ q.wait }} min</div></div>{{ badge(q.status) }}</div>
+    {% endfor %}
+    {% if not bookings and not queue %}<div class="empty" style="padding:.4rem 0"><strong>Nothing booked</strong>Reserve a slot to skip the wait.</div>{% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <h3><span>{{ icon('clock') }} Recent charging</span><a class="small" href="{{ url_for('history') }}">Full history</a></h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Station</th><th class="r">Energy</th><th class="r">Charge</th><th class="r">Paid</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr><td class="num">{{ h.when }}</td><td>{{ h.station }}<div class="small muted">{{ h.city }}</div></td><td class="r num">{{ h.kwh }} kWh</td>
+          <td class="r num">{{ h.start_pct|round|int }}% &rarr; {{ h.end_pct|round|int }}%</td><td class="r num">{{ inr(h.paid) }}</td><td>{{ badge(h.status) }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty"><strong>No sessions yet</strong>Your charging history will appear here.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+
+{% if recos|length > 1 %}
+<section class="panel mini-list">
+  <h3><span>{{ icon('spark') }} Other options nearby</span><a class="small" href="{{ url_for('recommend') }}">See all</a></h3>
+  <div class="mini-grid">
+  {% for r in recos[1:4] %}
+    <div class="reco">
+      <div class="rk num">{{ r.rank }}</div>
+      <div><strong>{{ r.name }}</strong><div class="why">{{ r.distance_km }} km &middot; {{ r.free }} of {{ r.total }} free &middot; {{ inr(r.rate) }}/kWh</div>
+        <div class="score" title="Score {{ r.score }} out of 100"><i style="width:{{ r.score }}%"></i></div></div>
+      <a class="btn btn-ghost btn-sm" href="{{ url_for('stations') }}">View</a>
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge %}
+{% block title %}Queue - EV SmartCharge{% endblock %}
+{% block heading %}Queue{% endblock %}
+{% block content %}
+<div class="grid g-2">
+  <section class="panel">
+    <h3><span>{{ icon('queue') }} Your places in line</span></h3>
+    {% for q in rows %}
+      <div class="line-item"><div><strong>{{ q.station_name }}</strong><div class="small muted">{{ q.city }} &middot; {{ q.vehicle }} &middot; joined {{ q.joined_at|dt }}</div>
+        {% if q.status in ('WAITING','NOTIFIED') %}<div class="small">Position <strong class="num">{{ q.pos }}</strong> &middot; about <strong class="num">{{ q.wait }} min</strong>{% if q.status == 'NOTIFIED' %} &middot; a bay is open, scan within 15 minutes{% endif %}</div>{% endif %}</div>
+        <div style="text-align:right">{{ badge(q.status) }}
+          {% if q.status in ('WAITING','NOTIFIED') %}<form method="post" action="{{ url_for('queue_leave', qid=q.queue_id) }}" style="margin-top:.4rem"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Leave</button></form>{% endif %}</div></div>
+    {% else %}<div class="empty"><strong>You are not in any queue</strong>When every compatible charger is busy, join the line and we message you.</div>{% endfor %}
+  </section>
+  <section class="panel">
+    <h3><span>{{ icon('plug') }} Stations with no free bay</span></h3>
+    {% if vehicles %}
+    {% for s in busy %}
+      <form method="post" action="{{ url_for('queue_join') }}" class="line-item">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="station_id" value="{{ s.station_id }}">
+        <div><strong>{{ s.name }}</strong><div class="small muted">{{ s.city }} &middot; {{ s.waiting }} waiting</div></div>
+        <div style="display:flex;gap:.4rem;align-items:center"><select name="vehicle_id" aria-label="Vehicle" style="width:auto">{% for v in vehicles %}<option value="{{ v.vehicle_id }}">{{ v.make }} {{ v.model }}</option>{% endfor %}</select>
+        <button class="btn btn-primary btn-sm" type="submit">Join</button></div></form>
+    {% else %}<div class="empty"><strong>Every station has a free bay</strong>No need to queue.</div>{% endfor %}
+    {% else %}<div class="empty"><strong>Add a vehicle first</strong></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Notifications - EV SmartCharge{% endblock %}
+{% block heading %}Notifications{% endblock %}
+{% block content %}
+<section class="panel">
+  <h3><span>{{ icon('bell') }} Latest messages</span>
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Mark all read</button></form></h3>
+  {% for n in rows %}
+    <div class="line-item" {% if not n.is_read %}style="background:var(--tint);margin:0 -1rem;padding-inline:1rem;border-radius:10px"{% endif %}>
+      <div><strong>{{ n.kind|lower|capitalize }}</strong><div class="muted">{{ n.message }}</div></div>
+      <span class="small muted num" style="white-space:nowrap">{{ n.created_at|dt }}</span>
+    </div>
+  {% else %}<div class="empty"><strong>No messages yet</strong>Booking, queue and payment updates appear here.</div>{% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, cells, legend, badge, inr %}
+{% block title %}Find chargers - EV SmartCharge{% endblock %}
+{% block heading %}Find chargers{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">{% endblock %}
+{% block content %}
+{% include "_locbar.html" %}
+<section class="panel">
+  <form method="get" class="inline-form" style="margin-top:0">
+    <div><label for="q">Search</label><input id="q" name="q" value="{{ f.get('q','') }}" placeholder="Station or area"></div>
+    <div><label for="city">City</label><select id="city" name="city"><option value="">All cities</option>{% for c in cities %}<option {{ 'selected' if f.get('city') == c }}>{{ c }}</option>{% endfor %}</select></div>
+    <div><label for="conn">Connector</label><select id="conn" name="connector"><option value="">Any</option>{% for c in connectors %}<option {{ 'selected' if f.get('connector') == c }}>{{ c }}</option>{% endfor %}</select></div>
+    <div style="flex:0 0 auto"><label><input type="checkbox" name="free" value="1" {{ 'checked' if f.get('free') }}> Free now only</label></div>
+    <button class="btn btn-primary" type="submit">{{ icon('search') }}Search</button>
+  </form>
+</section>
+<section class="panel"><div id="map" class="map" role="img" aria-label="Map of stations"></div></section>
+<div class="tiles">
+  {% for s in rows %}
+  <article class="tile">
+    <div class="tile-top"><div><strong><a href="{{ url_for('station_detail', sid=s.station_id) }}" style="color:inherit;text-decoration:none">{{ s.name }}</a></strong>
+      <small>{{ icon('pin') }} {{ s.city }} &middot; {{ s.distance_km }} km</small></div>
+      <span class="badge b-{{ 'AVAILABLE' if s.available_chargers else 'OCCUPIED' }}">{{ s.available_chargers }} free</span></div>
+    {{ cells(s.chargers) }}
+    <div class="small muted">Up to {{ s.max_power_kw|round|int }} kW &middot; {{ s.open_time|tm }} to {{ s.close_time|tm }}</div>
+    <div class="tile-bot"><span>per kWh, {{ s.tariff_label|replace('_','-')|lower }} rate</span><b class="num">{{ inr(s.rate_now) }}</b></div>
+    <a class="btn btn-ghost btn-sm" style="margin-top:.8rem" href="{{ url_for('station_detail', sid=s.station_id) }}">{{ icon('calendar') }}Details and booking</a>
+  </article>
+  {% else %}<div class="panel empty" style="grid-column:1/-1"><strong>No stations match</strong>Try another city or remove a filter.</div>{% endfor %}
+</div>
+<div style="margin-top:1rem">{{ legend() }}</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function () {
+  var el = document.getElementById('map');
+  if (!window.L) { el.innerHTML = '<div class="empty"><strong>Map unavailable</strong>Connect to the internet to see the map. The list below still works.</div>'; return; }
+  var pts = {{ rows|map(attribute='station_id')|list|length }} ? [
+    {% for s in rows %}[{{ s.latitude|float }}, {{ s.longitude|float }}, {{ s.name|tojson }}, {{ s.available_chargers }}, {{ s.station_id }}],{% endfor %}
+  ] : [];
+  var map = L.map('map', {scrollWheelZoom: false}).setView([{{ loc[0] }}, {{ loc[1] }}], 10);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '&copy; OpenStreetMap'}).addTo(map);
+  var b = [];
+  pts.forEach(function (p) {
+    var c = p[3] > 0 ? '#4e8b63' : '#b8923f';
+    L.circleMarker([p[0], p[1]], {radius: 9, color: '#fff', weight: 2, fillColor: c, fillOpacity: .95}).addTo(map)
+      .bindPopup('<strong>' + p[2].replace(/</g, '&lt;') + '</strong><br>' + p[3] + ' free<br><a href="/station/' + p[4] + '">Details</a>');
+    b.push([p[0], p[1]]);
+  });
+  L.circleMarker([{{ loc[0] }}, {{ loc[1] }}], {radius: 6, color: '#2f5d46', fillColor: '#2f5d46', fillOpacity: 1}).addTo(map).bindPopup('You are here');
+  if (b.length) map.fitBounds(b, {padding: [30, 30], maxZoom: 13});
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Scan QR - EV SmartCharge{% endblock %}
+{% block heading %}Scan to charge{% endblock %}
+{% block content %}
+<div class="grid g-2">
+  <section class="panel">
+    <h3><span>{{ icon('qr') }} Start charging</span></h3>
+    {% if not vehicle %}<div class="empty"><strong>Add a vehicle first</strong><a class="btn btn-ghost btn-sm" style="margin-top:.7rem" href="{{ url_for('vehicles') }}">Add vehicle</a></div>{% else %}
+    <div id="reader" class="reader" hidden></div>
+    <button class="btn btn-ghost btn-sm" type="button" id="cam">{{ icon('qr') }}Use camera</button>
+    <form method="post" style="margin-top:1rem">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="code">Charger QR code or charger code</label><input id="code" name="code" value="{{ code }}" placeholder="Scan, or type a code such as EVSC02-1" autocomplete="off" required>
+        <p class="hint">We check the charger exists, is free, fits your plug and is not reserved by someone else.</p></div>
+      <div class="row">
+        <div class="field"><label for="vh">Vehicle</label><select id="vh" name="vehicle_id">{% for v in vehicles %}<option value="{{ v.vehicle_id }}" {{ 'selected' if v.vehicle_id == vehicle.vehicle_id }}>{{ v.make }} {{ v.model }} ({{ v.connector_type }})</option>{% endfor %}</select></div>
+        <div class="field"><label for="sp">Battery now (%)</label><input id="sp" name="start_pct" type="number" min="0" max="99" step="1" value="{{ start_pct }}" required></div>
+      </div>
+      <div class="field"><label for="tg">Charge up to (%)</label><input id="tg" name="target" type="number" min="1" max="100" value="80" required></div>
+      <button class="btn btn-primary" type="submit">{{ icon('bolt') }}Start charging</button>
+    </form>{% endif %}
+  </section>
+  <section class="panel">
+    <h3><span>{{ icon('plug') }} Try it: free chargers for your plug</span></h3>
+    <p class="muted small">In a real station you would scan the code printed on the charger. For this demo, tap a charger to fill its code.</p>
+    {% for d in demo %}<button type="button" class="line-item pick" data-code="{{ d.charger_code }}" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;font:inherit;color:inherit">
+      <div><strong>{{ d.charger_code }}</strong><div class="small muted">{{ d.station }}</div></div><span class="num small muted">{{ d.connector_type }} &middot; {{ d.power_kw|float|round|int }} kW</span></button>
+    {% else %}<div class="empty"><strong>No free charger fits your plug right now</strong>Book a slot or join a queue.</div>{% endfor %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+document.querySelectorAll('.pick').forEach(function (b) { b.addEventListener('click', function () { document.getElementById('code').value = b.dataset.code; document.getElementById('sp').focus(); }); });
+var cam = document.getElementById('cam');
+if (cam) cam.addEventListener('click', function () {
+  var r = document.getElementById('reader');
+  if (!window.Html5Qrcode) { alert('The camera scanner needs an internet connection. Type the code instead.'); return; }
+  r.hidden = false; cam.disabled = true;
+  var q = new Html5Qrcode('reader');
+  q.start({facingMode: 'environment'}, {fps: 10, qrbox: 220}, function (txt) { document.getElementById('code').value = txt; q.stop().then(function () { r.hidden = true; cam.disabled = false; }); }, function () {})
+   .catch(function () { r.hidden = true; cam.disabled = false; alert('Could not open the camera. Type the code instead.'); });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "public_base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Log in - EV SmartCharge{% endblock %}
+{% block page %}
+<div class="auth">
+  <div class="auth-form">
+    <h1 style="font-size:2.2rem">Log in</h1>
+    <p class="muted">Welcome back. Pick up where your battery left off.</p>
+    <form method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="email">Email</label><div class="has-icon">{{ icon('mail') }}<input id="email" name="email" type="email" autocomplete="username" required value="{{ request.form.get('email','') }}"></div></div>
+      <div class="field"><label for="password">Password</label><div class="has-icon">{{ icon('lock') }}<input id="password" name="password" type="password" autocomplete="current-password" required></div></div>
+      <button class="btn btn-primary" type="submit">{{ icon('logout') }}Log in</button>
+      <p class="small muted" style="margin-top:1.2rem">New here? <a href="{{ url_for('register') }}">Create an account</a></p>
+    </form>
+  </div>
+  <aside class="auth-side">
+    <h2>Free chargers, fair prices.</h2>
+    <div class="demo">
+      <h3>Demo accounts (password <code>Demo@123</code>)</h3>
+      <dl>
+        <dt>Driver</dt><dd><button type="button" data-fill="arjun.krishnan@example.com">arjun.krishnan@example.com</button></dd>
+        <dt>Operator</dt><dd><button type="button" data-fill="op1@evsmartcharge.in">op1@evsmartcharge.in</button></dd>
+        <dt>Admin</dt><dd><button type="button" data-fill="admin1@evsmartcharge.in">admin1@evsmartcharge.in</button></dd>
+      </dl>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('[data-fill]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.getElementById('email').value = b.dataset.fill;
+    document.getElementById('password').value = 'Demo@123';
+  });
+});
+</script>
+{% endblock %}

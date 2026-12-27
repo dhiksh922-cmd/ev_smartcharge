@@ -1,0 +1,55 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge, inr %}
+{% block title %}Route planner - EV SmartCharge{% endblock %}
+{% block heading %}Route planner{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">{% endblock %}
+{% block content %}
+<section class="panel">
+  {% if not vehicle %}<div class="empty"><strong>Add a vehicle first</strong><a class="btn btn-ghost btn-sm" style="margin-top:.7rem" href="{{ url_for('vehicles') }}">Add vehicle</a></div>{% else %}
+  <form method="get" class="inline-form" style="margin-top:0">
+    <div><label for="s">From</label><select id="s" name="src" required><option value="">Choose city</option>{% for c in cities %}<option {{ 'selected' if c == src }}>{{ c }}</option>{% endfor %}</select></div>
+    <div><label for="d">To</label><select id="d" name="dst" required><option value="">Choose city</option>{% for c in cities %}<option {{ 'selected' if c == dst }}>{{ c }}</option>{% endfor %}</select></div>
+    <div><label for="v">Vehicle</label><select id="v" name="vehicle">{% for v in vehicles %}<option value="{{ v.vehicle_id }}" {{ 'selected' if v.vehicle_id == vehicle.vehicle_id }}>{{ v.make }} {{ v.model }}</option>{% endfor %}</select></div>
+    <div><label for="p">Battery at start (%)</label><input id="p" name="pct" type="number" min="1" max="100" value="{{ res.pct|round|int if res else 80 }}"></div>
+    <div><label for="b">Search width (km)</label><input id="b" name="buffer" type="number" min="5" max="80" value="{{ res.buf|round|int if res else 25 }}"></div>
+    <button class="btn btn-primary" type="submit">{{ icon('route') }}Plan route</button>
+  </form>{% endif %}
+</section>
+{% if res %}
+<div class="kpis">
+  <div class="kpi"><div class="lbl">{{ icon('route') }} Distance</div><div class="val num">{{ res.total }}<small>km by road</small></div><div class="sub">{{ src }} to {{ dst }} (estimated)</div></div>
+  <div class="kpi"><div class="lbl">{{ icon('battery') }} Range at start</div><div class="val num">{{ res.start_range }}<small>km</small></div><div class="sub">with a safety margin</div></div>
+  <div class="kpi"><div class="lbl">{{ icon('plug') }} Charging stops</div><div class="val num">{{ res.plan|length }}</div><div class="sub">{{ 'none needed' if not res.plan and not res.warn else 'suggested below' }}</div></div>
+</div>
+{% if res.warn %}<div class="tip warn">{{ icon('alert') }}<span>{{ res.warn }}</span></div>{% endif %}
+<section class="panel"><div id="rmap" class="map"></div></section>
+<div class="grid g-2">
+  <section class="panel"><h3><span>{{ icon('spark') }} Suggested stops</span></h3>
+    {% for s in res.plan %}<div class="line-item"><div><strong>{{ loop.index }}. {{ s.name }}</strong><div class="small muted">{{ s.city }} &middot; about {{ s.road_km }} km from {{ src }} &middot; {{ s.off_route_km|float|round(1) }} km off route</div></div>
+      <div style="text-align:right"><div class="small">{{ s.fit_free }} of {{ s.fit_n }} free</div><a class="small" href="{{ url_for('station_detail', sid=s.station_id) }}">Book</a></div></div>
+    {% else %}<div class="empty"><strong>{{ 'No stop needed' if not res.warn else 'No safe plan found' }}</strong>{{ 'You can reach the destination on this charge.' if not res.warn else '' }}</div>{% endfor %}
+  </section>
+  <section class="panel"><h3><span>{{ icon('pin') }} All chargers along the way</span></h3>
+    <div class="table-wrap"><table><thead><tr><th>Station</th><th class="r">From start</th><th class="r">Free</th></tr></thead><tbody>
+      {% for s in res.stops %}<tr><td>{{ s.name }}<div class="small muted">{{ s.city }}</div></td><td class="r num">{{ s.road_km }} km</td><td class="r num">{{ s.fit_free }}/{{ s.fit_n }}</td></tr>{% else %}<tr><td colspan="3" class="empty">No compatible stations near this route.</td></tr>{% endfor %}
+    </tbody></table></div></section>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if res %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function () {
+  var el = document.getElementById('rmap');
+  if (!window.L) { el.innerHTML = '<div class="empty"><strong>Map unavailable</strong>Connect to the internet to see the map.</div>'; return; }
+  var a = [{{ res.a.lat }}, {{ res.a.lng }}], b = [{{ res.b.lat }}, {{ res.b.lng }}];
+  var map = L.map('rmap', {scrollWheelZoom: false});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '&copy; OpenStreetMap'}).addTo(map);
+  L.polyline([a, b], {color: '#2f5d46', weight: 3, dashArray: '6 8'}).addTo(map);
+  L.marker(a).addTo(map).bindPopup({{ src|tojson }}); L.marker(b).addTo(map).bindPopup({{ dst|tojson }});
+  var plan = [{% for s in res.plan %}{{ s.station_id }},{% endfor %}];
+  {% for s in res.stops %}L.circleMarker([{{ s.latitude|float }}, {{ s.longitude|float }}], {radius: 8, color: '#fff', weight: 2, fillColor: plan.indexOf({{ s.station_id }}) >= 0 ? '#b8923f' : '#4e8b63', fillOpacity: .95}).addTo(map).bindPopup({{ s.name|tojson }});
+  {% endfor %}
+  map.fitBounds([a, b], {padding: [40, 40]});
+})();
+</script>{% endif %}{% endblock %}

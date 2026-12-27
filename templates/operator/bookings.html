@@ -1,0 +1,22 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge, inr %}
+{% block title %}Bookings - EV SmartCharge{% endblock %}
+{% block heading %}Bookings, sessions and queue{% endblock %}
+{% block content %}
+<section class="panel"><h3><span>{{ icon('bolt') }} Charging now</span></h3>
+  {% for s in live %}<div class="line-item"><div><strong>{{ s.full_name }}</strong> <span class="muted small">{{ s.reg_no }}</span><div class="small muted">{{ s.station_name }} &middot; {{ s.charger_code }} &middot; started {{ s.start_time|dt }}</div>
+      <div class="progress" style="width:220px;margin-top:.4rem"><i style="width:{{ s.sim.progress }}%"></i></div><div class="small muted num">{{ s.sim.pct|round|int }}% &middot; {{ s.sim.kwh }} kWh &middot; {{ inr(s.sim.cost) }}</div></div>
+    <form method="post" action="{{ url_for('op_session_stop', sid=s.session_id) }}" onsubmit="return confirm('Stop this session now?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Stop session</button></form></div>
+  {% else %}<div class="empty"><strong>Nobody is charging</strong></div>{% endfor %}</section>
+<section class="panel"><h3><span>{{ icon('calendar') }} Reservations</span></h3>
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>Driver</th><th>Station</th><th class="r">Estimate</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for r in rows %}<tr><td class="num">{{ r.start_time|dt }}<div class="small muted">to {{ r.end_time|tm }}</div></td><td>{{ r.full_name }}<div class="small muted">{{ r.reg_no }}</div></td><td>{{ r.station_name }}<div class="small muted">{{ r.charger_code }}</div></td>
+      <td class="r num">{{ inr(r.est_cost) }}</td><td>{{ badge(r.status) }}</td>
+      <td class="r" style="white-space:nowrap">{% if r.status == 'BOOKED' %}
+        {% if (r.now_ts - r.start_time).total_seconds() > 900 %}<form method="post" action="{{ url_for('op_booking_action', rid=r.reservation_id, what='noshow') }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">No-show</button></form>{% endif %}
+        <form method="post" action="{{ url_for('op_booking_action', rid=r.reservation_id, what='cancel') }}" style="display:inline" onsubmit="return confirm('Cancel and notify the driver?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Cancel</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No reservations.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><h3><span>{{ icon('queue') }} Queues</span></h3>
+  {% for q in queues %}<div class="line-item"><div><strong>{{ q.station_name }}</strong><div class="small muted">{{ q.full_name }} &middot; {{ q.reg_no }} &middot; joined {{ q.joined_at|dt }}</div></div><div style="text-align:right">{{ badge(q.status) }}<div class="small muted num">position {{ q.pos }}</div></div></div>
+  {% else %}<div class="empty"><strong>No one is waiting</strong></div>{% endfor %}</section>
+{% endblock %}

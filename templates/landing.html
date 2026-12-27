@@ -1,0 +1,133 @@
+{% extends "public_base.html" %}
+{% from "_macros.html" import icon, cells, legend, inr %}
+{% block title %}EV SmartCharge - find a free charger, know the price{% endblock %}
+{% block page %}
+<section class="stage" id="stage">
+  <div class="ghost" aria-hidden="true"><span class="on">FIND</span><span>BOOK</span><span>SCAN</span><span>CHARGE</span><span>EARN</span></div>
+  <ol class="dots" aria-hidden="true"><li class="on"></li><li></li><li></li><li></li><li></li></ol>
+
+  <div class="stage-top">
+    <div class="stage-copy">
+      <p class="eyebrow reveal">Live charging network</p>
+      <h1 class="reveal d1">Drive to a charger that&rsquo;s already free.</h1>
+      <p class="lead reveal d2">Live availability, today&rsquo;s tariff and the queue at {{ stats.stations }} stations across {{ stats.cities }} cities.</p>
+    </div>
+    <div class="actions reveal d3">
+      <a class="btn btn-gold" href="{{ url_for('register') }}">{{ icon('bolt') }}Find a charger</a>
+      <a class="btn btn-glass" href="{{ url_for('login') }}">{{ icon('route') }}Plan a trip</a>
+    </div>
+  </div>
+
+  <div class="hero-art reveal d2" aria-hidden="true">
+    <svg viewBox="0 0 880 320" class="ev" role="img">
+      <defs>
+        <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b6a52" stop-opacity=".55"/><stop offset="1" stop-color="#16301f" stop-opacity=".9"/></linearGradient>
+        <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#7fb392" stop-opacity=".55"/><stop offset="1" stop-color="#7fb392" stop-opacity="0"/></radialGradient>
+        <linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="#e9d9a8" stop-opacity=".8"/><stop offset="1" stop-color="#e9d9a8" stop-opacity="0"/></linearGradient>
+      </defs>
+      <ellipse cx="410" cy="286" rx="360" ry="22" fill="url(#glow)"/>
+      <path class="beam" d="M752 214 L820 196 L820 246 L752 232 Z" fill="url(#beam)"/>
+      <g class="car" fill="url(#body)" stroke="#efe9d8" stroke-width="1.6" stroke-linejoin="round">
+        <path d="M92 236 C88 214 104 202 140 196 L246 184 C276 140 318 116 376 114 L508 114 C566 116 608 146 640 182 L712 194 C744 200 756 214 756 236 L756 250 L92 250 Z"/>
+        <path d="M268 182 C292 150 326 132 376 130 L430 130 L430 182 Z M446 130 L506 130 C548 132 580 154 606 182 L446 182 Z" fill="rgba(239,233,216,.07)"/>
+        <path d="M92 236 H756" fill="none" stroke-opacity=".35"/>
+      </g>
+      <g stroke="#efe9d8" stroke-width="1.6" fill="#14281e">
+        <circle cx="208" cy="252" r="44"/><circle cx="208" cy="252" r="24" fill="none" stroke-opacity=".5"/>
+        <circle cx="636" cy="252" r="44"/><circle cx="636" cy="252" r="24" fill="none" stroke-opacity=".5"/>
+      </g>
+      <rect x="18" y="120" width="26" height="150" rx="6" fill="rgba(239,233,216,.1)" stroke="#efe9d8" stroke-width="1.6"/>
+      <path d="M44 150 C80 150 70 200 112 198" fill="none" stroke="#c7a867" stroke-width="2.4" stroke-linecap="round" class="cable"/>
+      <circle cx="112" cy="198" r="5" fill="#c7a867" class="port"/>
+      <g class="call" stroke="rgba(239,233,216,.55)" stroke-width="1" fill="none">
+        <path d="M112 198 L112 96 L170 96"/><path d="M430 114 L430 52 L488 52"/><path d="M640 182 L700 120 L760 120"/>
+      </g>
+      <g fill="#efe9d8" font-size="14" font-family="Instrument Sans, Inter, sans-serif">
+        <text x="176" y="100" class="ct" id="c1">Nearest free bay &middot; 1.6 km</text>
+        <text x="494" y="56" class="ct" id="c2">Battery 24%</text>
+        <text x="766" y="124" class="ct" id="c3" text-anchor="start">120 kW</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="stage-bot">
+    <div class="caption reveal d3" aria-live="off">
+      <span class="cap-n"><b id="capn">01</b> / 05</span>
+      <span class="cap-t" id="capt">Find: ranked by distance, free bays, speed and price.</span>
+    </div>
+    <div class="field-card glass reveal d3" aria-label="Whole network right now">
+      <div class="bayfield" role="img" aria-label="{{ network.free }} free, {{ network.busy }} charging, {{ network.fault }} unavailable">
+        {% for st in network.cells %}
+          {%- set cls = {'AVAILABLE':'free','OCCUPIED':'busy','FAULTY':'bad','MAINTENANCE':'warn','OFFLINE':'off'}[st] -%}
+          <span class="cell {{ cls }}" style="--i:{{ loop.index0 }}"><i{% if st == 'OCCUPIED' %} style="height:{{ 30 + loop.index * 7 % 60 }}%"{% endif %}></i></span>
+        {% endfor %}
+      </div>
+      <div class="counts"><span><b class="num big-n">{{ network.free }}</b>of {{ network.total }} free</span><span>{{ icon('bolt') }}<b class="num">{{ network.busy }}</b>charging</span><span>{{ icon('alert') }}<b class="num">{{ network.fault }}</b>unavailable</span><span class="sim-tag"><span class="pulse"></span>Simulated</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="board-wrap reveal" aria-labelledby="board-h">
+  <div class="board-head"><h2 id="board-h">{{ icon('plug') }} Charger board</h2><span class="muted small">Each cell is one charger. Busy cells fill as the session charges.</span></div>
+  <div class="tiles">
+    {% for s in board %}
+    <article class="tile">
+      <div class="tile-top"><div><strong>{{ s.name }}</strong><small>{{ icon('pin') }} {{ s.city }}</small></div><span class="badge b-{{ 'AVAILABLE' if s.free else 'OCCUPIED' }}">{{ s.free }} free</span></div>
+      {{ cells(s.chargers) }}
+      <div class="tile-bot"><span>per kWh, {{ s.label|replace('_','-')|lower }} rate</span><b class="num">{{ inr(s.rate) }}</b></div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section alt" id="how">
+  <div class="section-in">
+    <div class="section-head"><h2>From low battery to paid, in five steps</h2></div>
+    <ol class="journey">
+      <li><span class="jic">{{ icon('search') }}</span><h3>Find</h3><p>Stations ranked by distance, free bays, speed and price, with the reason shown next to each.</p></li>
+      <li><span class="jic">{{ icon('calendar') }}</span><h3>Reserve or queue</h3><p>Book a slot. If every compatible bay is taken, join the queue and see your wait.</p></li>
+      <li><span class="jic">{{ icon('qr') }}</span><h3>Scan</h3><p>Scan the QR code on the charger. We check your booking and your connector first.</p></li>
+      <li><span class="jic">{{ icon('bolt') }}</span><h3>Charge</h3><p>Energy and cost build up live. This demo simulates the charging speed.</p></li>
+      <li><span class="jic">{{ icon('gift') }}</span><h3>Pay and earn</h3><p>Pay from your wallet, UPI or card. Every &#8377;10 earns a reward point.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="section" id="pricing">
+  <div class="section-in tariff-block">
+    <div>
+      <h2>The price changes by the hour, and you see it first</h2>
+      <p class="muted">Each station sets its own off-peak, normal and peak rates. Your estimate is worked out slot by slot, so a session that runs past 6 pm is priced at both rates.</p>
+    </div>
+    <div>
+      <p class="small muted" style="margin-bottom:2rem"><strong style="color:var(--ink)">{{ tariff.station }}</strong>, {{ tariff.city }}. Today&rsquo;s rates per kWh.</p>
+      <div class="tariff-wrap">
+        <div class="tariff" role="img" aria-label="24 hour tariff for {{ tariff.station }}">
+          {% for h in tariff.hours %}<span class="{{ h }}"></span>{% endfor %}
+        </div>
+        <div class="now-mark" style="left:{{ tariff.now_pct }}%" data-label="Now {{ tariff.now_label }}"></div>
+      </div>
+      <div class="tariff-axis"><span>12 am</span><span>3 am</span><span>6 am</span><span>9 am</span><span>12 pm</span><span>3 pm</span><span>6 pm</span><span>9 pm</span></div>
+      <div class="legend">
+        {% for s in tariff.slots %}<span><i class="sw" style="background:var(--{{ {'OFF_PEAK':'charge','NORMAL':'volt','PEAK':'amber'}[s.label] }})"></i>{{ s.label|replace('_','-')|lower|capitalize }} {{ inr(s.rate) }}</span>{% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="section-in">
+    <div class="section-head"><h2>One database, three views</h2></div>
+    <div class="roles">
+      <div class="role"><div class="bar" style="background:var(--charge)"></div><h3>{{ icon('car') }}Drivers</h3>
+        <ul><li>Register several vehicles and log battery level</li><li>Get ranked recommendations and compare costs</li><li>Plan a trip with charging stops</li><li>Book, queue, scan, charge and pay</li><li>Earn points; report faults or an emergency</li></ul></div>
+      <div class="role"><div class="bar" style="background:var(--volt)"></div><h3>{{ icon('tool') }}Operators</h3>
+        <ul><li>Manage their own stations, chargers and tariffs</li><li>See faults and maintenance risk</li><li>Handle bookings, queues and complaints</li><li>Track revenue and usage</li></ul></div>
+      <div class="role"><div class="bar" style="background:var(--amber)"></div><h3>{{ icon('chart') }}Admins</h3>
+        <ul><li>Verify stations and manage users</li><li>Watch every charger in the network</li><li>Run revenue and utilisation reports</li><li>Explore the database itself</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot"><span>EV SmartCharge &middot; RDBMS Lab Package</span><span>Charger telemetry, payments and charging speed are simulated. Station names are invented.</span></footer>
+{% endblock %}

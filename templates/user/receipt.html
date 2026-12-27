@@ -1,0 +1,21 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, inr, badge %}
+{% block title %}Receipt - EV SmartCharge{% endblock %}
+{% block heading %}Receipt{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:620px">
+  <h3><span>{{ icon('check') }} Payment {{ (b.payment_status or 'none')|lower }}</span>{{ badge(b.payment_status or 'PENDING') }}</h3>
+  <table><tbody>
+    <tr><td>Reference</td><td class="r num">{{ b.txn_ref or '-' }}</td></tr>
+    <tr><td>Station</td><td class="r">{{ b.station_name }} ({{ b.city }}), {{ b.charger_code }}</td></tr>
+    <tr><td>Vehicle</td><td class="r">{{ b.vehicle }} &middot; {{ b.reg_no }}</td></tr>
+    <tr><td>Session</td><td class="r num">{{ b.start_time|dt }}, {{ b.duration_min|round|int }} min</td></tr>
+    <tr><td>Energy</td><td class="r num">{{ b.energy_kwh }} kWh at {{ inr(b.rate_applied) }}</td></tr>
+    <tr><td>Amount</td><td class="r num">{{ inr(b.amount) }}</td></tr>
+    <tr><td>Points discount</td><td class="r num">- {{ inr(b.discount or 0) }}</td></tr>
+    <tr><td><strong>Paid</strong> via {{ (b.method or '-')|lower }}</td><td class="r num"><strong>{{ inr(b.paid_amount or 0) }}</strong></td></tr>
+  </tbody></table>
+  {% if gained %}<div class="tip">{{ icon('gift') }}<span>You earned <strong>{{ gained }}</strong> reward points.</span></div>{% endif %}
+  <div style="display:flex;gap:.6rem;margin-top:1rem"><a class="btn btn-ghost btn-sm" href="{{ url_for('history') }}">History</a><button class="btn btn-ghost btn-sm" type="button" onclick="window.print()">Print</button></div>
+</section>
+{% endblock %}

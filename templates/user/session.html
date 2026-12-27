@@ -1,0 +1,42 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, gauge, inr %}
+{% block title %}Charging - EV SmartCharge{% endblock %}
+{% block heading %}Charging now{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:760px">
+  <h3><span>{{ icon('bolt') }} {{ s.station_name }} &middot; {{ s.charger_code }}</span><span class="badge b-ACTIVE" id="state">Charging</span></h3>
+  <p class="muted small">{{ s.vehicle }} &middot; {{ s.connector_type }} &middot; {{ s.power_kw|float|round|int }} kW &middot; rate locked at {{ inr(s.rate_applied) }}/kWh. Charging speed is simulated ({{ speed|round|int }} simulated minutes per second).</p>
+  <div class="batt-hero"><div class="pct num"><span id="pct">{{ s.sim.pct|round|int }}</span><small>%</small></div>
+    <div><div class="progress" style="height:14px" role="progressbar"><i id="bar" style="width:{{ s.sim.progress }}%"></i></div>
+      <p class="muted small" style="margin:.6rem 0 0">From {{ s.start_pct|round|int }}% to <strong>{{ s.target_pct }}%</strong> &middot; <span id="eta">{{ s.sim.eta_min }}</span> min left</p></div></div>
+  <div class="kpis" style="margin-top:1.2rem">
+    <div class="kpi"><div class="lbl">{{ icon('bolt') }} Energy</div><div class="val num"><span id="kwh">{{ s.sim.kwh }}</span><small>kWh</small></div></div>
+    <div class="kpi"><div class="lbl">{{ icon('rupee') }} Cost so far</div><div class="val num">&#8377;<span id="cost">{{ '%.2f'|format(s.sim.cost) }}</span></div></div>
+  </div>
+  <form method="post" action="{{ url_for('session_stop') }}" style="margin-top:1.4rem">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" type="submit" id="stop">{{ icon('check') }}<span id="stoptxt">{{ 'Finish and pay' if s.sim.done else 'Stop now and pay' }}</span></button>
+  </form>
+  <p class="hint">Stopping early bills only the energy delivered so far.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var done = {{ 'true' if s.sim.done else 'false' }};
+  function tick() {
+    if (done) return;
+    fetch('{{ url_for("api_session") }}', {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.active) { location.href = '{{ url_for("user_dashboard") }}'; return; }
+      document.getElementById('pct').textContent = Math.round(d.pct);
+      document.getElementById('bar').style.width = d.progress + '%';
+      document.getElementById('kwh').textContent = d.kwh.toFixed(2);
+      document.getElementById('cost').textContent = d.cost.toFixed(2);
+      document.getElementById('eta').textContent = d.eta_min;
+      if (d.done) { done = true; document.getElementById('state').textContent = 'Target reached'; document.getElementById('stoptxt').textContent = 'Finish and pay'; }
+    }).catch(function () {});
+  }
+  setInterval(tick, 1500);
+})();
+</script>
+{% endblock %}

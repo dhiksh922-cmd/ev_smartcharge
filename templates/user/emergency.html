@@ -1,0 +1,20 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Emergency - EV SmartCharge{% endblock %}
+{% block heading %}Emergency help{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:720px;border-color:var(--fault)">
+  <h3><span>{{ icon('alert') }} Tell us what is happening</span></h3>
+  <div class="tip warn">{{ icon('alert') }}<span>If anyone is hurt or there is fire or smoke, call <strong>112</strong> first. Then tell us so the station team can respond.</span></div>
+  <form method="post" style="margin-top:1rem">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="lat" id="lat"><input type="hidden" name="lng" id="lng">
+    <div class="field"><label for="s">Where are you?</label><select id="s" name="station_id"><option value="">Not at a station</option>{% for s in stations %}<option value="{{ s.station_id }}">{{ s.name }}, {{ s.city }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="d">What happened?</label><textarea id="d" name="description" required placeholder="For example: smoke from the charger, cable sparking, car stuck at the bay"></textarea></div>
+    <p class="hint" id="geo">Your location is attached automatically if you allow it.</p>
+    <button class="btn btn-danger" type="submit">{{ icon('alert') }}Send emergency alert</button>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script>
+if (navigator.geolocation) navigator.geolocation.getCurrentPosition(function (p) { document.getElementById('lat').value = p.coords.latitude.toFixed(6); document.getElementById('lng').value = p.coords.longitude.toFixed(6); document.getElementById('geo').textContent = 'Location attached.'; }, function () {});
+</script>{% endblock %}

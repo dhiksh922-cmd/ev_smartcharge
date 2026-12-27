@@ -1,0 +1,31 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge %}
+{% block title %}Complaints - EV SmartCharge{% endblock %}
+{% block heading %}Complaints{% endblock %}
+{% block content %}
+<div class="grid g-main">
+  <section class="panel"><h3><span>{{ icon('flag') }} Your complaints</span></h3>
+    {% for c in rows %}<div class="line-item" style="display:block">
+      <div style="display:flex;justify-content:space-between;gap:1rem"><div><strong>{{ c.subject }}</strong> <span class="muted num small">{{ c.complaint_code }}</span>
+        <div class="small muted">{{ c.category|replace('_',' ')|lower|capitalize }}{% if c.station_name %} &middot; {{ c.station_name }}{% endif %} &middot; {{ c.created_at|dt }}</div></div>
+        <div style="text-align:right">{{ badge(c.status) }} {{ badge(c.priority) }}</div></div>
+      <p class="muted" style="margin:.5rem 0 0">{{ c.description }}</p>
+      {% if c.image_path %}<a href="{{ url_for('static', filename=c.image_path) }}" target="_blank"><img src="{{ url_for('static', filename=c.image_path) }}" alt="Attached photo" style="max-height:120px;border-radius:8px;margin-top:.5rem"></a>{% endif %}
+      {% if c.resolution %}<div class="tip">{{ icon('check') }}<span><strong>Response:</strong> {{ c.resolution }}</span></div>{% endif %}
+    </div>{% else %}<div class="empty"><strong>Nothing filed</strong>If a charger or a bill looks wrong, tell us here.</div>{% endfor %}
+  </section>
+  <section class="panel"><h3><span>{{ icon('flag') }} New complaint</span></h3>
+    <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row"><div class="field"><label for="c">Type</label><select id="c" name="category">{% for c in ('CHARGER_FAULT','BILLING','BOOKING','SAFETY','OTHER') %}<option value="{{ c }}">{{ c|replace('_',' ')|lower|capitalize }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="pr">Priority</label><select id="pr" name="priority"><option>LOW</option><option selected>MEDIUM</option><option>HIGH</option></select></div></div>
+      <div class="field"><label for="st">Station (optional)</label><select id="st" name="station_id"><option value="">Not about one station</option>{% for s in stations %}<option value="{{ s.station_id }}">{{ s.name }}, {{ s.city }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="sb">Subject</label><input id="sb" name="subject" maxlength="120" required></div>
+      <div class="field"><label for="ds">What happened?</label><textarea id="ds" name="description" required></textarea></div>
+      <div class="field"><label for="im">Photo (optional, up to 3 MB)</label><input id="im" name="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp"></div>
+      <button class="btn btn-primary" type="submit">{{ icon('check') }}Send</button>
+    </form>
+    <p class="hint">In danger? Use <a href="{{ url_for('emergency') }}">Emergency help</a> instead.</p>
+  </section>
+</div>
+{% endblock %}

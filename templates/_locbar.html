@@ -1,0 +1,11 @@
+{% from "_macros.html" import icon %}
+{# location picker: choose a city or use the browser location #}
+<form class="locbar" method="post" action="{{ url_for('set_city') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <span class="muted small">{{ icon('pin') }} Near <strong style="color:var(--ink)">{{ place }}</strong></span>
+  <select name="city" aria-label="City" onchange="this.form.submit()">
+    <option value="">Change city</option>
+    {% for c in cities %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+  </select>
+  <button class="btn btn-ghost btn-sm" type="button" data-geo>{{ icon('pin') }}Use my location</button>
+</form>

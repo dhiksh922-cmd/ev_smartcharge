@@ -1,0 +1,11 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Settings - EV SmartCharge{% endblock %}
+{% block heading %}Settings{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:720px"><h3><span>{{ icon('gear') }} Business rules</span></h3>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for s in rows %}<div class="field"><label for="s_{{ s.setting_key }}">{{ s.description }}</label><input id="s_{{ s.setting_key }}" name="s_{{ s.setting_key }}" value="{{ s.setting_value }}" required><p class="hint">{{ s.setting_key }}</p></div>{% endfor %}
+    <button class="btn btn-primary" type="submit">{{ icon('check') }}Save settings</button></form></section>
+{% endblock %}

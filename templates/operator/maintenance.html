@@ -1,0 +1,37 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge %}
+{% block title %}Maintenance - EV SmartCharge{% endblock %}
+{% block heading %}Maintenance{% endblock %}
+{% block content %}
+<section class="panel"><h3><span>{{ icon('tool') }} Risk ranking</span>
+  <form method="post" action="{{ url_for('op_scan') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Run simulated fault scan</button></form></h3>
+  <p class="hint" style="margin-top:0">Score from sessions since the last service, faults in the last 90 days and days since service. The scan is simulated telemetry: riskier chargers are more likely to be flagged.</p>
+  <div class="table-wrap"><table><thead><tr><th>Charger</th><th class="r">Sessions since service</th><th class="r">Faults (90d)</th><th class="r">Days since service</th><th class="r">Score</th><th>Risk</th></tr></thead><tbody>
+    {% for r in risk %}<tr><td><strong class="nw">{{ r.charger_code }}</strong><div class="small muted">{{ r.station_name }}</div></td><td class="r num">{{ r.sessions_since }}</td><td class="r num">{{ r.faults_90d }}</td><td class="r num">{{ r.days_since_service }}</td><td class="r num">{{ r.risk_score }}</td><td>{{ badge(r.risk_level) }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No chargers yet.</td></tr>{% endfor %}</tbody></table></div></section>
+<div class="grid g-2">
+  <section class="panel"><h3><span>{{ icon('alert') }} Log a fault</span></h3>
+    <form method="post" action="{{ url_for('op_fault') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label>Charger</label><select name="charger_id">{% for c in chargers %}<option value="{{ c.charger_id }}">{{ c.charger_code }} &middot; {{ c.station_name }} ({{ c.status|lower }})</option>{% endfor %}</select></div>
+      <div class="row"><div class="field"><label>Fault code</label><input name="code" value="E101" maxlength="10" required></div><div class="field"><label>What is wrong?</label><input name="desc" maxlength="300" required></div></div>
+      <button class="btn btn-primary" type="submit">Log fault</button><p class="hint">The charger is blocked at once, upcoming bookings on it are cancelled and drivers are notified.</p></form></section>
+  <section class="panel"><h3><span>{{ icon('calendar') }} Schedule preventive service</span></h3>
+    <form method="post" action="{{ url_for('op_schedule') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label>Charger</label><select name="charger_id">{% for c in chargers %}<option value="{{ c.charger_id }}">{{ c.charger_code }} &middot; {{ c.station_name }}</option>{% endfor %}</select></div>
+      <div class="row"><div class="field"><label>Date</label><input name="date" type="date" required></div><div class="field"><label>Time</label><input name="time" type="time" value="10:00" required></div></div>
+      <div class="field"><label>Work to do</label><input name="desc" value="Routine inspection" required></div>
+      <button class="btn btn-primary" type="submit">Schedule</button></form></section>
+</div>
+<section class="panel"><h3><span>{{ icon('clock') }} Records</span></h3>
+  <div class="table-wrap"><table><thead><tr><th>Charger</th><th>What</th><th>Reported</th><th>Status</th><th>Update</th></tr></thead><tbody>
+    {% for m in recs %}<tr><td><strong class="nw">{{ m.charger_code }}</strong><div class="small muted">{{ m.station_name }}</div></td><td>{{ m.kind|lower|capitalize }}{% if m.fault_code %} {{ m.fault_code }}{% endif %}<div class="small muted">{{ m.description }}</div></td>
+      <td class="num">{{ m.reported_at|dt }}{% if m.scheduled_for %}<div class="small muted">service {{ m.scheduled_for|dt }}</div>{% endif %}</td><td>{{ badge(m.status) }}</td>
+      <td>{% if m.status != 'COMPLETED' %}<form method="post" action="{{ url_for('op_maint_status', mid=m.maint_id) }}" style="display:flex;gap:.4rem;flex-wrap:wrap">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="status" aria-label="New status" style="width:auto"><option>SCHEDULED</option><option>IN_PROGRESS</option><option>COMPLETED</option></select>
+        <input name="date" type="date" aria-label="Date" style="width:auto"><input name="time" type="time" value="10:00" aria-label="Time" style="width:auto">
+        <button class="btn btn-ghost btn-sm" type="submit">Update</button></form>{% else %}<span class="small muted">{{ m.completed_at|dt }}</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5" class="empty">No records.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

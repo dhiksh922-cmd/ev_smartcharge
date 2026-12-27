@@ -1,0 +1,118 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, cells, badge, inr %}
+{% block title %}{{ st.name }} - EV SmartCharge{% endblock %}
+{% block heading %}{{ st.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+<section class="panel">
+  <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start">
+    <div><div class="muted">{{ icon('pin') }} {{ st.address }}, {{ st.city }}{% if dist is not none %} &middot; {{ dist }} km from you{% endif %}</div>
+      <div class="small muted" style="margin-top:.3rem">Open {{ st.open_time|tm }} to {{ st.close_time|tm }} &middot; run by {{ st.operator_name }}
+        {% if not st.is_verified %}&middot; <span class="badge b-PENDING">Awaiting verification</span>{% endif %}</div></div>
+    <div style="text-align:right"><div class="num" style="font:500 2rem var(--display)">{{ inr(st.rate_now) }}<small class="muted" style="font-size:.9rem"> /kWh</small></div>
+      <span class="badge b-{{ st.tariff_label }}">{{ st.tariff_label|replace('_',' ')|lower|capitalize }} rate now</span></div>
+  </div>
+  <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem">
+    <a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination={{ st.latitude|float }},{{ st.longitude|float }}">{{ icon('map') }}Get directions</a>
+    <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ st.latitude|float }}&mlon={{ st.longitude|float }}#map=16/{{ st.latitude|float }}/{{ st.longitude|float }}">Open in OpenStreetMap</a>
+  </div>
+  <div id="smap" class="map" style="height:300px;margin-top:1rem"></div>
+  {% if can_manage %}<a class="btn btn-ghost btn-sm" style="margin-top:1rem" href="{{ url_for('manage_station', sid=st.station_id) }}">{{ icon('gear') }}Manage this station</a>{% endif %}
+</section>
+
+<div class="grid g-main">
+  <section class="panel">
+    <h3><span>{{ icon('plug') }} Chargers</span><span class="small muted">{{ st.available_chargers }} of {{ st.total_chargers }} free</span></h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Charger</th><th>Connector</th><th class="r">Power</th><th>Status</th><th class="r">Booked later</th></tr></thead>
+      <tbody>{% for c in chargers %}
+        <tr><td><strong class="nw">{{ c.charger_code }}</strong></td>
+            <td>{{ c.connector_type }}{% if vehicle %} {% if c.fit %}<span class="badge b-ok">fits</span>{% else %}<span class="small muted">not your plug</span>{% endif %}{% endif %}</td>
+            <td class="r num">{{ c.power_kw|float }} kW {{ c.current_type }}</td><td>{{ badge(c.status) }}</td><td class="r num">{{ c.upcoming }}</td></tr>
+      {% endfor %}</tbody></table></div>
+  </section>
+  <section class="panel">
+    <h3><span>{{ icon('clock') }} Today's tariff</span></h3>
+    <div class="tariff-wrap"><div class="tariff">{% for h in hours %}<span class="{{ h }}"></span>{% endfor %}</div>
+      <div class="now-mark" style="left:{{ (now_hour + 0.5) / 24 * 100 }}%" data-label="Now"></div></div>
+    <div class="tariff-axis"><span>12 am</span><span>3 am</span><span>6 am</span><span>9 am</span><span>12 pm</span><span>3 pm</span><span>6 pm</span><span>9 pm</span></div>
+    <table style="margin-top:1rem"><tbody>{% for s in slots %}<tr><td>{{ s.start_hour|hlabel }} to {{ s.end_hour|hlabel }}</td><td>{{ badge(s.label) }}</td><td class="r num">{{ inr(s.rate_per_kwh) }}</td></tr>{% endfor %}</tbody></table>
+  </section>
+</div>
+
+{% if session.role == 'USER' %}
+<div class="grid g-2">
+  <section class="panel">
+    <h3><span>{{ icon('calendar') }} Book a slot</span></h3>
+    {% if not vehicle %}<div class="empty"><strong>Add a vehicle first</strong><a class="btn btn-ghost btn-sm" style="margin-top:.7rem" href="{{ url_for('vehicles') }}">Add vehicle</a></div>
+    {% else %}
+    <form method="post" action="{{ url_for('book') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row">
+        <div class="field"><label for="vh">Vehicle</label><select id="vh" name="vehicle_id">{% for v in vehicles %}<option value="{{ v.vehicle_id }}" {{ 'selected' if v.vehicle_id == vehicle.vehicle_id }}>{{ v.make }} {{ v.model }} ({{ v.connector_type }})</option>{% endfor %}</select></div>
+        <div class="field"><label for="ch">Charger</label><select id="ch" name="charger_id">{% for c in chargers if c.status not in ('FAULTY','OFFLINE','MAINTENANCE') %}<option value="{{ c.charger_id }}">{{ c.charger_code }} &middot; {{ c.connector_type }} &middot; {{ c.power_kw|float|round|int }} kW</option>{% endfor %}</select></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="d">Date</label><input id="d" name="date" type="date" value="{{ nxt.strftime('%Y-%m-%d') }}" min="{{ nxt.strftime('%Y-%m-%d') }}" required></div>
+        <div class="field"><label for="t">Start time</label><input id="t" name="time" type="time" value="{{ nxt.strftime('%H:%M') }}" required></div>
+      </div>
+      <div class="row">
+        <div class="field"><label for="m">Duration</label><select id="m" name="minutes">{% for m in (30, 45, 60, 90, 120, 180, 240) %}<option value="{{ m }}" {{ 'selected' if m == 60 }}>{{ m }} min</option>{% endfor %}</select></div>
+        <div class="field"><label for="tg">Charge up to (%)</label><input id="tg" name="target" type="number" min="1" max="100" value="80"></div>
+      </div>
+      <button class="btn btn-primary" type="submit">{{ icon('calendar') }}Reserve</button>
+      <p class="hint">The cost is estimated slot by slot, so a booking that crosses into peak hours is priced at both rates. You can cancel until the slot starts.</p>
+    </form>{% endif %}
+  </section>
+  <section class="panel">
+    <h3><span>{{ icon('queue') }} Queue</span></h3>
+    <p class="muted">{{ qlen }} {{ 'driver is' if qlen == 1 else 'drivers are' }} waiting here.</p>
+    {% if my_q %}
+      <form method="post" action="{{ url_for('queue_leave', qid=my_q.queue_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p>You are in the queue.</p><button class="btn btn-ghost btn-sm" type="submit">Leave queue</button></form>
+    {% elif vehicle and compat_free %}
+      <p class="muted small">A compatible charger is free right now, so you can scan it directly instead of queueing.</p><a class="btn btn-ghost btn-sm" href="{{ url_for('scan') }}">{{ icon('qr') }}Scan QR</a>
+    {% elif vehicle %}
+      <form method="post" action="{{ url_for('queue_join') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="station_id" value="{{ st.station_id }}"><input type="hidden" name="vehicle_id" value="{{ vehicle.vehicle_id }}">
+        <p class="muted small">All compatible chargers are busy. Join the queue and we message you when one opens.</p>
+        <button class="btn btn-primary btn-sm" type="submit">{{ icon('queue') }}Join queue</button></form>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+
+<div class="grid g-2">
+  <section class="panel"><h3><span>{{ icon('chart') }} Busy hours</span><span class="small muted">average sessions per hour</span></h3><div class="chart-box"><canvas id="dem"></canvas></div></section>
+  <section class="panel"><h3><span>{{ icon('leaf') }} Nearby</span></h3>
+    {% for a in amen %}<div class="line-item"><div><strong>{{ a.amenity_name }}</strong><div class="small muted">{{ a.amenity_type|lower|capitalize }}</div></div><span class="num muted">{{ a.distance_m }} m</span></div>
+    {% else %}<div class="empty"><strong>No amenities listed</strong></div>{% endfor %}</section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function () {
+  var el = document.getElementById('smap');
+  if (!window.L) { el.innerHTML = '<div class="empty"><strong>Map unavailable</strong>Check your internet connection. Use Get directions instead.</div>'; return; }
+  var c = [{{ st.latitude|float }}, {{ st.longitude|float }}];
+  var map = L.map('smap', {scrollWheelZoom: false}).setView(c, 15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(map);
+  L.circleMarker(c, {radius: 11, color: '#fff', weight: 3, fillColor: '#4e8b63', fillOpacity: 1}).addTo(map).bindPopup({{ st.name|tojson }}).openPopup();
+  var pts = [c];
+  {% for a in amen %}{% if a.latitude and a.longitude %}L.circleMarker([{{ a.latitude|float }}, {{ a.longitude|float }}], {radius: 6, color: '#fff', weight: 2, fillColor: '#b8923f', fillOpacity: .95}).addTo(map).bindPopup({{ (a.amenity_name ~ ' (' ~ a.amenity_type|lower ~ ')')|tojson }}); pts.push([{{ a.latitude|float }}, {{ a.longitude|float }}]);
+  {% endif %}{% endfor %}
+  if (pts.length > 1) map.fitBounds(pts, {padding: [30, 30], maxZoom: 16});
+})();
+</script>
+<script>
+(function () {
+  if (!window.Chart) return;
+  var lv = {LOW: '#7aa88a', MEDIUM: '#b8923f', HIGH: '#b3584b'};
+  var d = [{% for r in demand %}[{{ r.hour_of_day }}, {{ r.avg_sessions|float }}, "{{ r.demand_level }}"],{% endfor %}];
+  new Chart(document.getElementById('dem'), {type: 'bar', data: {labels: d.map(function (x) { return x[0] + ':00'; }),
+    datasets: [{data: d.map(function (x) { return x[1]; }), backgroundColor: d.map(function (x) { return lv[x[2]] || '#7aa88a'; }), borderRadius: 3}]},
+    options: {maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {x: {grid: {display: false}, ticks: {maxTicksLimit: 8}}, y: {beginAtZero: true}}}});
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, cells, inr, gauge %}
+{% block title %}Best picks - EV SmartCharge{% endblock %}
+{% block heading %}Best picks for you{% endblock %}
+{% block content %}
+{% include "_locbar.html" %}
+{% if not vehicle %}<section class="panel"><div class="empty"><strong>Add a vehicle first</strong><a class="btn btn-ghost btn-sm" style="margin-top:.7rem" href="{{ url_for('vehicles') }}">Add vehicle</a></div></section>{% else %}
+<section class="panel">
+  <form method="get" class="inline-form" style="margin-top:0">
+    <div><label for="v">Vehicle</label><select id="v" name="vehicle">{% for v in vehicles %}<option value="{{ v.vehicle_id }}" {{ 'selected' if v.vehicle_id == vehicle.vehicle_id }}>{{ v.make }} {{ v.model }}</option>{% endfor %}</select></div>
+    <div><label for="p">Battery now (%)</label><input id="p" name="pct" type="number" min="0" max="100" step="1" value="{{ pct|round|int }}"></div>
+    <button class="btn btn-primary" type="submit">{{ icon('spark') }}Rank stations</button>
+  </form>
+  <p class="hint">Scores combine distance (40%), free compatible bays (25%), charging speed (20%) and price (15%). Only stations you can reach with a 15% reserve are shown.</p>
+</section>
+<section class="panel">
+  {% for r in rows %}
+  <div class="reco">
+    <div class="rk num">{{ r.rank }}</div>
+    <div><strong><a href="{{ url_for('station_detail', sid=r.station_id) }}" style="color:inherit">{{ r.name }}</a></strong> <span class="muted small">{{ r.city }}</span>
+      {{ cells(r.chargers) }}
+      <div class="why">{{ r.reason }}</div>
+      <div class="score" title="Score {{ r.score }} out of 100"><i style="width:{{ r.score|float }}%"></i></div></div>
+    <div style="text-align:right"><div class="num" style="font:500 1.4rem var(--display)">{{ inr(r.rate_now) }}</div><div class="small muted">{{ r.distance_km|float }} km &middot; {{ r.max_power_kw|float|round|int }} kW</div>
+      <a class="btn btn-primary btn-sm" style="margin-top:.5rem" href="{{ url_for('station_detail', sid=r.station_id) }}">{{ icon('calendar') }}Book</a></div>
+  </div>
+  {% else %}<div class="empty"><strong>No compatible station within range</strong>Charge a little first, or plan a trip to see stops along the way.</div>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

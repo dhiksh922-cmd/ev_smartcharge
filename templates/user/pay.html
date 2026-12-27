@@ -1,0 +1,29 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, inr %}
+{% block title %}Pay - EV SmartCharge{% endblock %}
+{% block heading %}Your bill{% endblock %}
+{% block content %}
+<div class="grid g-2">
+  <section class="panel">
+    <h3><span>{{ icon('rupee') }} Charging bill</span></h3>
+    <table><tbody>
+      <tr><td>Station</td><td class="r">{{ b.station_name }}, {{ b.charger_code }}</td></tr>
+      <tr><td>Energy</td><td class="r num">{{ b.energy_kwh }} kWh at {{ inr(b.rate_applied) }}</td></tr>
+      <tr><td>Charge</td><td class="r num">{{ b.start_pct|round|int }}% to {{ b.end_pct|round|int }}% in {{ b.duration_min|round|int }} min</td></tr>
+      <tr><td><strong>Amount</strong></td><td class="r num"><strong>{{ inr(b.amount) }}</strong></td></tr>
+    </tbody></table>
+  </section>
+  <section class="panel">
+    <h3><span>{{ icon('wallet') }} Pay</span></h3>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="m">Payment method</label>
+        <select id="m" name="method"><option value="WALLET">Wallet ({{ inr(wallet) }})</option><option value="UPI">UPI (simulated)</option><option value="CARD">Card (simulated)</option></select></div>
+      <div class="field"><label for="pts">Use reward points (you have {{ points }}, up to {{ max_points }} on this bill)</label>
+        <input id="pts" name="points" type="number" min="0" max="{{ max_points }}" value="0"><p class="hint">Each point is worth {{ inr(pt) }}. Points can cover at most half the bill.</p></div>
+      <button class="btn btn-primary" type="submit">{{ icon('check') }}Pay now</button>
+    </form>
+    <p class="hint">This is a simulated payment. No real money moves.</p>
+  </section>
+</div>
+{% endblock %}

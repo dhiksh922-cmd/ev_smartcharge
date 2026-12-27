@@ -1,0 +1,26 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge %}
+{% block title %}Complaints - EV SmartCharge{% endblock %}
+{% block heading %}Complaints{% endblock %}
+{% block content %}
+{% if admin %}<section class="panel"><form method="get" class="inline-form" style="margin-top:0">
+  <div><label>Status</label><select name="status"><option value="">Any</option>{% for s in ('OPEN','IN_PROGRESS','RESOLVED','CLOSED') %}<option {{ 'selected' if f.get('status') == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div><label>Type</label><select name="category"><option value="">Any</option>{% for s in ('EMERGENCY','SAFETY','CHARGER_FAULT','BILLING','BOOKING','OTHER') %}<option {{ 'selected' if f.get('category') == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <button class="btn btn-primary" type="submit">{{ icon('search') }}Filter</button></form></section>{% endif %}
+<section class="panel">
+  {% for c in rows %}<div class="line-item" style="display:block">
+    <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap"><div><strong>{{ c.subject }}</strong> <span class="muted num small">{{ c.complaint_code }}</span>
+      <div class="small muted">{{ c.category|replace('_',' ')|lower|capitalize }} &middot; {{ c.complainant }}{% if c.station_name %} &middot; {{ c.station_name }}{% endif %} &middot; {{ c.created_at|dt }}</div></div>
+      <div>{{ badge(c.status) }} {{ badge(c.priority) }}</div></div>
+    <p style="margin:.5rem 0 0">{{ c.description }}</p>
+    {% if c.latitude %}<p class="small muted">Location {{ c.latitude|float }}, {{ c.longitude|float }}</p>{% endif %}
+    {% if c.image_path %}<a href="{{ url_for('static', filename=c.image_path) }}" target="_blank"><img src="{{ url_for('static', filename=c.image_path) }}" alt="Attached photo" style="max-height:110px;border-radius:8px;margin-top:.4rem"></a>{% endif %}
+    {% if c.resolution %}<div class="tip">{{ icon('check') }}<span>{{ c.resolution }}</span></div>{% endif %}
+    {% if c.status in ('OPEN','IN_PROGRESS') %}<form method="post" action="{{ url_for('complaint_update', cid=c.complaint_id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="flex:0 0 160px"><label>Set status</label><select name="status"><option>IN_PROGRESS</option><option>RESOLVED</option><option>CLOSED</option></select></div>
+      <div><label>Note to the driver</label><input name="resolution" placeholder="Required when resolving"></div>
+      <button class="btn btn-primary btn-sm" type="submit">Update</button></form>{% endif %}
+  </div>{% else %}<div class="empty"><strong>No complaints</strong></div>{% endfor %}
+</section>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "app_base.html" if session.get('user_id') else "public_base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ code }} - EV SmartCharge{% endblock %}
+{% block heading %}{{ code }}{% endblock %}
+{% block content %}<section class="panel"><div class="empty"><strong>{{ text }}</strong><a class="btn btn-ghost btn-sm" style="margin-top:.8rem" href="{{ url_for(home_endpoint) }}">Back to start</a></div></section>{% endblock %}
+{% block page %}<div class="section"><div class="section-in"><div class="panel"><div class="empty"><strong style="font-size:1.4rem">{{ text }}</strong><a class="btn btn-ghost btn-sm" style="margin-top:.8rem" href="{{ url_for('landing') }}">Back to start</a></div></div></div></div>{% endblock %}

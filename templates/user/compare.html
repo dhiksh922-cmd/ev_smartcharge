@@ -1,0 +1,34 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge, inr %}
+{% block title %}Compare costs - EV SmartCharge{% endblock %}
+{% block heading %}Compare costs{% endblock %}
+{% block head %}<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+{% include "_locbar.html" %}
+<section class="panel">
+  {% if not vehicle %}<div class="empty"><strong>Add a vehicle first</strong></div>{% else %}
+  <form method="get" class="inline-form" style="margin-top:0">
+    <div><label for="v">Vehicle</label><select id="v" name="vehicle">{% for v in vehicles %}<option value="{{ v.vehicle_id }}" {{ 'selected' if v.vehicle_id == vehicle.vehicle_id }}>{{ v.make }} {{ v.model }}</option>{% endfor %}</select></div>
+    <div><label for="k">Energy needed (kWh)</label><input id="k" name="kwh" type="number" min="1" max="200" step="1" value="{{ kwh|round|int }}"></div>
+    <div><label for="t">Charging at</label><input id="t" name="time" type="time" value="{{ time }}"></div>
+    <button class="btn btn-primary" type="submit">{{ icon('scale') }}Compare</button>
+  </form>{% endif %}
+</section>
+{% if rows %}
+<div class="grid g-main">
+  <section class="panel"><h3><span>{{ icon('rupee') }} Cheapest first</span></h3>
+    <div class="table-wrap"><table><thead><tr><th>Station</th><th class="r">Distance</th><th>Rate</th><th class="r">Estimate</th><th class="r">Saving</th></tr></thead><tbody>
+      {% for r in rows %}<tr><td><a href="{{ url_for('station_detail', sid=r.station_id) }}">{{ r.name }}</a> {% if r.is_cheapest %}<span class="badge b-ok">cheapest</span>{% endif %}<div class="small muted">{{ r.city }}</div></td>
+        <td class="r num">{{ r.distance_km|float }} km</td><td>{{ badge(r.tariff_label) }} <span class="num small">{{ inr(r.rate) }}</span></td>
+        <td class="r num"><strong>{{ inr(r.est_cost) }}</strong></td><td class="r num">{{ inr(r.savings) if r.savings|float > 0 else '-' }}</td></tr>{% endfor %}</tbody></table></div></section>
+  <section class="panel"><h3><span>{{ icon('chart') }} Estimated cost</span></h3><div class="chart-box" style="height:{{ 40 + rows|length * 34 }}px"><canvas id="cc"></canvas></div></section>
+</div>
+<p class="hint">Estimates are worked out slot by slot using each station's own off-peak, normal and peak rates, for {{ kwh|round|int }} kWh starting at {{ time }}.</p>
+{% elif vehicle %}<section class="panel"><div class="empty"><strong>No compatible stations found</strong>Try a different city.</div></section>{% endif %}
+{% endblock %}
+{% block scripts %}{% if rows %}<script>
+(function () { if (!window.Chart) return;
+  var d = [{% for r in rows %}[{{ r.name|tojson }}, {{ r.est_cost|float }}],{% endfor %}];
+  new Chart(document.getElementById('cc'), {type: 'bar', data: {labels: d.map(function (x) { return x[0]; }), datasets: [{data: d.map(function (x) { return x[1]; }), backgroundColor: d.map(function (x, i) { return i === 0 ? '#4e8b63' : '#b9c9b4'; }), borderRadius: 4}]},
+    options: {indexAxis: 'y', maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {y: {grid: {display: false}}, x: {beginAtZero: true}}}});
+})();</script>{% endif %}{% endblock %}

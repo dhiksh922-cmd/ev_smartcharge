@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge, inr %}
+{% block title %}Stations - EV SmartCharge{% endblock %}
+{% block heading %}Stations{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="table-wrap"><table><thead><tr><th>Station</th><th>Operator</th><th class="r">Chargers</th><th class="r">Rate now</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for s in rows %}<tr><td><strong>{{ s.name }}</strong><div class="small muted">{{ s.city }}</div></td><td>{{ s.operator_name }}</td><td class="r num">{{ s.available_chargers }}/{{ s.total_chargers }} free</td><td class="r num">{{ inr(s.rate_now) if s.rate_now else '-' }}</td>
+      <td>{% if s.is_verified %}<span class="badge b-ok">Verified</span>{% else %}<span class="badge b-PENDING">Pending</span>{% endif %}</td>
+      <td class="r" style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="{{ url_for('manage_station', sid=s.station_id) }}">Open</a>
+        <form method="post" action="{{ url_for('admin_verify', sid=s.station_id) }}" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="verified" value="{{ 0 if s.is_verified else 1 }}"><button class="btn {{ 'btn-ghost' if s.is_verified else 'btn-primary' }} btn-sm" type="submit">{{ 'Hide' if s.is_verified else 'Verify' }}</button></form></td></tr>
+    {% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

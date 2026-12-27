@@ -1,0 +1,32 @@
+{# icon(name) - inline svg from the sprite #}
+{% macro icon(name) -%}<svg class="i" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{%- endmacro %}
+
+{# bay cells for a list of chargers: [{status, fill, code}] #}
+{% macro cells(chargers) -%}
+<span class="cells" role="img" aria-label="{{ chargers|selectattr('status','equalto','AVAILABLE')|list|length }} of {{ chargers|length }} chargers free">
+  {%- for c in chargers -%}
+    {%- set cls = {'AVAILABLE':'free','OCCUPIED':'busy','FAULTY':'bad','MAINTENANCE':'warn','OFFLINE':'off'}[c.status] -%}
+    <span class="cell {{ cls }}" title="{{ c.code }} - {{ c.status|lower|capitalize }}"><i{% if c.status == 'OCCUPIED' %} style="height:{{ c.fill|default(50) }}%"{% endif %}></i></span>
+  {%- endfor -%}
+</span>
+{%- endmacro %}
+
+{% macro legend() -%}
+<div class="legend">
+  <span><i class="cell free"><i></i></i> Free</span>
+  <span><i class="cell busy"><i style="height:55%"></i></i> Charging</span>
+  <span><i class="cell warn"><i></i></i> Maintenance</span>
+  <span><i class="cell bad"><i></i></i> Fault</span>
+  <span><i class="cell off"><i></i></i> Offline</span>
+</div>
+{%- endmacro %}
+
+{% macro gauge(pct) -%}
+{%- set on = ((pct / 5)|round(0, 'floor'))|int -%}
+<div class="gauge {{ 'low' if pct < 20 else ('mid' if pct < 40 else '') }}" role="img" aria-label="Battery {{ pct|round|int }} percent">
+  {%- for n in range(20) %}<b{% if n < on %} class="on"{% endif %}></b>{% endfor -%}
+</div>
+{%- endmacro %}
+
+{% macro badge(value) -%}<span class="badge b-{{ value }}">{{ value|replace('_',' ')|lower|capitalize }}</span>{%- endmacro %}
+{% macro inr(v) -%}&#8377;{{ '{:,.2f}'.format(v|float) }}{%- endmacro %}

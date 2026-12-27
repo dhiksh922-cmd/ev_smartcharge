@@ -1,0 +1,68 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge, inr %}
+{% block title %}{{ st.name }} - EV SmartCharge{% endblock %}
+{% block heading %}{{ st.name }}{% endblock %}
+{% block content %}
+<section class="panel">
+  <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap"><div class="muted">{{ icon('pin') }} {{ st.address }}, {{ st.city }}
+    {% if st.is_verified %}<span class="badge b-ok">Live</span>{% else %}<span class="badge b-PENDING">Awaiting verification</span>{% endif %}</div>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('station_detail', sid=st.station_id) }}">{{ icon('map') }}Driver view</a></div>
+  <details style="margin-top:1rem"><summary style="cursor:pointer"><strong>Edit station details</strong></summary>
+    <form method="post" action="{{ url_for('station_edit', sid=st.station_id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label>Name</label><input name="name" value="{{ st.name }}" required></div><div><label>Address</label><input name="address" value="{{ st.address }}" required></div><div><label>City</label><input name="city" value="{{ st.city }}" required></div>
+      <div><label>Latitude</label><input name="lat" type="number" step="0.000001" value="{{ st.latitude|float }}" required></div><div><label>Longitude</label><input name="lng" type="number" step="0.000001" value="{{ st.longitude|float }}" required></div>
+      <div><label>Opens</label><input name="open" type="time" value="{{ st.open_time.strftime('%H:%M') }}"></div><div><label>Closes</label><input name="close" type="time" value="{{ st.close_time.strftime('%H:%M') }}"></div>
+      <button class="btn btn-primary btn-sm" type="submit">Save</button></form>
+    <form method="post" action="{{ url_for('station_delete', sid=st.station_id) }}" onsubmit="return confirm('Delete this station and all its chargers?')" style="margin-top:.6rem">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Delete station</button></form></details>
+</section>
+
+<section class="panel">
+  <h3><span>{{ icon('plug') }} Chargers</span></h3>
+  <div class="table-wrap"><table><thead><tr><th>Code</th><th>Connector</th><th>Power (kW)</th><th>Status</th><th>QR</th><th></th></tr></thead><tbody>
+    {% for c in chargers %}{% set fid = 'cf' ~ c.charger_id %}<tr>
+        <td><form id="{{ fid }}" method="post" action="{{ url_for('charger_edit', sid=st.station_id, cid=c.charger_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
+          <strong class="nw">{{ c.charger_code }}</strong><div class="small muted">{{ c.current_type }} &middot; {{ c.sessions }} sessions</div></td>
+        <td><select form="{{ fid }}" name="connector" aria-label="Connector">{% for k in connectors %}<option {{ 'selected' if k == c.connector_type }}>{{ k }}</option>{% endfor %}</select></td>
+        <td><input form="{{ fid }}" name="power" type="number" step="0.1" min="1" max="350" value="{{ c.power_kw|float }}" style="width:6.5em" aria-label="Power"></td>
+        <td><select form="{{ fid }}" name="status" aria-label="Status">{% for k in ('AVAILABLE','OCCUPIED','FAULTY','MAINTENANCE','OFFLINE') %}<option {{ 'selected' if k == c.status }}>{{ k }}</option>{% endfor %}</select></td>
+        <td><a class="small" href="{{ url_for('qr_png', token=c.qr_token) }}" target="_blank">QR</a></td>
+        <td class="r" style="white-space:nowrap"><button form="{{ fid }}" class="btn btn-ghost btn-sm" type="submit">Save</button>
+          <form method="post" action="{{ url_for('charger_delete', sid=st.station_id, cid=c.charger_id) }}" style="display:inline" onsubmit="return confirm('Remove this charger?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Remove</button></form></td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No chargers yet.</td></tr>{% endfor %}</tbody></table></div>
+  <form method="post" action="{{ url_for('charger_add', sid=st.station_id) }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div><label for="cc">New charger code</label><input id="cc" name="code" placeholder="EVSC30-1" required></div>
+    <div><label for="ck">Connector</label><select id="ck" name="connector">{% for k in connectors %}<option>{{ k }}</option>{% endfor %}</select></div>
+    <div><label for="cu">Current</label><select id="cu" name="current"><option>DC</option><option>AC</option></select></div>
+    <div><label for="cw">Power (kW)</label><input id="cw" name="power" type="number" step="0.1" min="1" max="350" required></div>
+    <button class="btn btn-primary" type="submit">{{ icon('plug') }}Add charger</button></form>
+</section>
+
+<div class="grid g-2">
+  <section class="panel"><h3><span>{{ icon('clock') }} Tariff</span></h3>
+    <div class="tariff">{% for h in hours %}<span class="{{ h }}"></span>{% endfor %}</div><div class="tariff-axis"><span>12 am</span><span>3 am</span><span>6 am</span><span>9 am</span><span>12 pm</span><span>3 pm</span><span>6 pm</span><span>9 pm</span></div>
+    <table style="margin-top:1rem"><tbody>{% for s in slots %}<tr><td>Slot {{ s.slot_no }}</td><td>{{ s.start_hour|hlabel }} to {{ s.end_hour|hlabel }}</td><td>{{ badge(s.label) }}</td><td class="r num">{{ inr(s.rate_per_kwh) }}</td>
+      <td class="r"><form method="post" action="{{ url_for('tariff_delete', sid=st.station_id, slot=s.slot_no) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Remove</button></form></td></tr>{% endfor %}</tbody></table>
+    <form method="post" action="{{ url_for('tariff_set', sid=st.station_id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div style="flex-basis:80px"><label>Slot</label><input name="slot" type="number" min="1" value="{{ nxt_slot }}"></div>
+      <div style="flex-basis:80px"><label>From hour</label><input name="start" type="number" min="0" max="23" value="0"></div>
+      <div style="flex-basis:80px"><label>To hour</label><input name="end" type="number" min="1" max="24" value="6"></div>
+      <div style="flex-basis:90px"><label>Rate</label><input name="rate" type="number" step="0.01" min="1" value="10" required></div>
+      <div><label>Label</label><select name="label"><option>OFF_PEAK</option><option>NORMAL</option><option>PEAK</option></select></div>
+      <button class="btn btn-primary btn-sm" type="submit">Save slot</button></form>
+    <p class="hint">Saving an existing slot number replaces it. Slots cannot overlap.</p></section>
+  <section class="panel"><h3><span>{{ icon('leaf') }} Amenities</span></h3>
+    {% for a in amen %}<div class="line-item"><div><strong>{{ a.amenity_name }}</strong><div class="small muted">{{ a.amenity_type|lower|capitalize }} &middot; {{ a.distance_m }} m</div></div>
+      <form method="post" action="{{ url_for('amenity_delete', sid=st.station_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="name" value="{{ a.amenity_name }}"><button class="btn btn-ghost btn-sm" type="submit">Remove</button></form></div>
+    {% else %}<div class="empty"><strong>None listed</strong></div>{% endfor %}
+    <form method="post" action="{{ url_for('amenity_add', sid=st.station_id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label>Name</label><input name="name" required></div>
+      <div><label>Type</label><select name="type">{% for t in ('CAFE','RESTAURANT','RESTROOM','PARKING','ATM','LODGING') %}<option>{{ t }}</option>{% endfor %}</select></div>
+      <div style="flex-basis:90px"><label>Metres away</label><input name="distance" type="number" min="0" value="50"></div>
+      <button class="btn btn-primary btn-sm" type="submit">Add</button></form></section>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge, inr %}
+{% block title %}History - EV SmartCharge{% endblock %}
+{% block heading %}Charging history{% endblock %}
+{% block content %}
+<section class="panel">
+  <form method="get" class="inline-form" style="margin-top:0">
+    <div><label for="f">From</label><input id="f" name="from" type="date" value="{{ f.get('from','') }}"></div>
+    <div><label for="t">To</label><input id="t" name="to" type="date" value="{{ f.get('to','') }}"></div>
+    <div><label for="s">Payment</label><select id="s" name="status"><option value="">Any</option><option value="SUCCESS" {{ 'selected' if f.get('status') == 'SUCCESS' }}>Paid</option><option value="PENDING" {{ 'selected' if f.get('status') == 'PENDING' }}>Pending</option></select></div>
+    <button class="btn btn-primary" type="submit">{{ icon('search') }}Filter</button></form>
+  <p class="muted small" style="margin-top:1rem"><strong class="num" style="color:var(--ink)">{{ tot.n }}</strong> sessions &middot; <strong class="num" style="color:var(--ink)">{{ '%.1f'|format(tot.kwh) }} kWh</strong> &middot; <strong class="num" style="color:var(--ink)">{{ inr(tot.spent) }}</strong> paid</p>
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>Station</th><th>Vehicle</th><th class="r">Energy</th><th class="r">Charge</th><th class="r">Amount</th><th>Payment</th><th></th></tr></thead><tbody>
+    {% for h in rows %}<tr><td class="num">{{ h.start_time|dt }}<div class="small muted">{{ (h.duration_min or 0)|round|int }} min</div></td><td>{{ h.station_name }}<div class="small muted">{{ h.city }}</div></td><td>{{ h.vehicle }}</td>
+      <td class="r num">{{ h.energy_kwh or 0 }} kWh</td><td class="r num">{{ (h.start_pct or 0)|round|int }}% to {{ (h.end_pct or 0)|round|int }}%</td><td class="r num">{{ inr(h.amount or 0) }}</td>
+      <td>{{ badge(h.payment_status or h.session_status) }}</td>
+      <td class="r">{% if h.payment_status == 'PENDING' %}<a class="btn btn-primary btn-sm" href="{{ url_for('pay', sid=h.session_id) }}">Pay</a>{% elif h.payment_status == 'SUCCESS' %}<a class="small" href="{{ url_for('receipt', sid=h.session_id) }}">Receipt</a>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8" class="empty"><strong>No sessions found</strong></td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

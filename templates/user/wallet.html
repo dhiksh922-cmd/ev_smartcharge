@@ -1,0 +1,30 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, inr %}
+{% block title %}Wallet - EV SmartCharge{% endblock %}
+{% block heading %}Wallet and rewards{% endblock %}
+{% block content %}
+<div class="kpis">
+  <div class="kpi"><div class="lbl">{{ icon('wallet') }} Wallet balance</div><div class="val num">{{ inr(wallet) }}</div></div>
+  <div class="kpi"><div class="lbl">{{ icon('gift') }} Reward points</div><div class="val num">{{ points }}</div><div class="sub">worth {{ inr(points * pt) }}</div></div>
+</div>
+<div class="grid g-2">
+  <section class="panel"><h3><span>{{ icon('rupee') }} Add money</span></h3>
+    <form method="post" action="{{ url_for('wallet_topup') }}" class="inline-form" style="margin-top:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="a">Amount (Rs.)</label><input id="a" name="amount" type="number" min="10" max="50000" step="1" placeholder="500" required></div>
+      <div><label for="m">Method</label><select id="m" name="method"><option>UPI</option><option>CARD</option></select></div>
+      <button class="btn btn-primary" type="submit">Add money</button></form>
+    <p class="hint">Simulated payment. No real money moves.</p></section>
+  <section class="panel"><h3><span>{{ icon('gift') }} Convert points</span></h3>
+    <form method="post" action="{{ url_for('wallet_redeem') }}" class="inline-form" style="margin-top:0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div><label for="p">Points (minimum 100)</label><input id="p" name="points" type="number" min="100" max="{{ points }}" step="1" required></div>
+      <button class="btn btn-primary" type="submit">Convert to wallet</button></form>
+    <p class="hint">You earn 1 point for every Rs.10 you pay. Each point is worth {{ inr(pt) }}.</p></section>
+</div>
+<section class="panel"><h3><span>{{ icon('clock') }} Activity</span></h3>
+  <div class="table-wrap"><table><thead><tr><th>When</th><th>What</th><th class="r">Money</th><th class="r">Points</th></tr></thead><tbody>
+    {% for t in txns %}<tr><td class="num">{{ t.created_at|dt }}</td><td>{{ t.txn_type|lower|capitalize }}<div class="small muted">{{ t.note or '' }}</div></td>
+      <td class="r num">{% if t.amount_delta|float != 0 %}{{ '+' if t.amount_delta|float > 0 }}{{ '%.2f'|format(t.amount_delta|float) }}{% endif %}</td><td class="r num">{% if t.points_delta %}{{ '+' if t.points_delta > 0 }}{{ t.points_delta }}{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4" class="empty">No activity yet.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

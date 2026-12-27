@@ -1,0 +1,33 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, cells, badge, inr %}
+{% block title %}Dashboard - EV SmartCharge{% endblock %}
+{% block heading %}Operator dashboard{% endblock %}
+{% block head %}<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+<div class="kpis">
+  <div class="kpi"><div class="lbl">{{ icon('rupee') }} Revenue, 30 days</div><div class="val num">{{ inr(month.revenue) }}</div><div class="sub">{{ month.sessions }} sessions &middot; {{ '%.0f'|format(month.kwh) }} kWh</div></div>
+  <div class="kpi"><div class="lbl">{{ icon('plug') }} Chargers</div><div class="val num">{{ k.chargers }}</div><div class="sub">{{ k.free }} free &middot; {{ k.busy }} charging &middot; {{ k.down }} unavailable</div></div>
+  <div class="kpi"><div class="lbl">{{ icon('bolt') }} Charging now</div><div class="val num">{{ live }}</div><div class="sub"><a href="{{ url_for('op_bookings') }}">View sessions</a></div></div>
+  <div class="kpi"><div class="lbl">{{ icon('flag') }} Open complaints</div><div class="val num">{{ open_c }}</div><div class="sub"><a href="{{ url_for('op_complaints') }}">Review</a></div></div>
+</div>
+<div class="grid g-main">
+  <section class="panel"><h3><span>{{ icon('chart') }} Revenue, last 14 days</span></h3><div class="chart-box"><canvas id="rc"></canvas></div></section>
+  <section class="panel"><h3><span>{{ icon('tool') }} Maintenance risk</span><a class="small" href="{{ url_for('op_maintenance') }}">All</a></h3>
+    {% for r in risk %}<div class="line-item"><div><strong>{{ r.charger_code }}</strong><div class="small muted">{{ r.station_name }} &middot; {{ r.faults_90d }} faults in 90 days</div></div><div style="text-align:right">{{ badge(r.risk_level) }}<div class="small muted num">score {{ r.risk_score }}</div></div></div>
+    {% else %}<div class="empty"><strong>No chargers yet</strong></div>{% endfor %}</section>
+</div>
+<section class="panel"><h3><span>{{ icon('map') }} Your stations</span><a class="small" href="{{ url_for('op_stations') }}">Manage</a></h3>
+  <div class="tiles">{% for s in stations %}<article class="tile"><div class="tile-top"><div><strong><a href="{{ url_for('manage_station', sid=s.station_id) }}" style="color:inherit;text-decoration:none">{{ s.name }}</a></strong><small>{{ icon('pin') }} {{ s.city }}</small></div>
+    {% if s.is_verified %}<span class="badge b-{{ 'AVAILABLE' if s.available_chargers else 'OCCUPIED' }}">{{ s.available_chargers }} free</span>{% else %}<span class="badge b-PENDING">Unverified</span>{% endif %}</div>
+    {{ cells(s.chargers) }}<div class="tile-bot"><span>{{ s.total_chargers }} chargers</span><b class="num">{{ inr(s.rate_now) if s.rate_now else '-' }}</b></div></article>
+  {% else %}<div class="empty" style="grid-column:1/-1"><strong>No stations yet</strong><a class="btn btn-primary btn-sm" style="margin-top:.7rem" href="{{ url_for('op_stations') }}">Add your first station</a></div>{% endfor %}</div></section>
+<section class="panel"><h3><span>{{ icon('calendar') }} Today's bookings</span></h3>
+  {% for r in today %}<div class="line-item"><div><strong>{{ r.full_name }}</strong><div class="small muted">{{ r.station_name }} &middot; {{ r.charger_code }}</div></div><div class="num small" style="text-align:right">{{ r.start_time|dt }}<div class="muted">{{ inr(r.est_cost) }}</div></div></div>
+  {% else %}<div class="empty"><strong>No more bookings today</strong></div>{% endfor %}</section>
+{% endblock %}
+{% block scripts %}<script>
+(function () { if (!window.Chart) return;
+  var d = [{% for r in rev %}[{{ r.day.strftime('%d %b')|tojson }}, {{ r.revenue }}],{% endfor %}];
+  new Chart(document.getElementById('rc'), {type: 'bar', data: {labels: d.map(function (x) { return x[0]; }), datasets: [{data: d.map(function (x) { return x[1]; }), backgroundColor: '#6b9a7c', borderRadius: 4}]},
+    options: {maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {x: {grid: {display: false}}, y: {beginAtZero: true}}}});
+})();</script>{% endblock %}

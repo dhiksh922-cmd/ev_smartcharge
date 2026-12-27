@@ -1,0 +1,33 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge, inr %}
+{% block title %}Reports - EV SmartCharge{% endblock %}
+{% block heading %}Reports{% endblock %}
+{% block head %}<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+<div class="grid g-2">
+  <section class="panel"><h3><span>{{ icon('rupee') }} Revenue by day, 30 days</span></h3><div class="chart-box"><canvas id="rd"></canvas></div></section>
+  <section class="panel"><h3><span>{{ icon('clock') }} Sessions by hour of day</span></h3><div class="chart-box"><canvas id="hr"></canvas></div></section>
+</div>
+<div class="grid g-2">
+  <section class="panel"><h3><span>{{ icon('map') }} Top stations by revenue</span></h3>
+    <div class="table-wrap"><table><thead><tr><th>Station</th><th class="r">Sessions</th><th class="r">kWh</th><th class="r">Revenue</th></tr></thead><tbody>
+      {% for s in by_station %}<tr><td>{{ s.station_name }}<div class="small muted">{{ s.city }}</div></td><td class="r num">{{ s.sessions }}</td><td class="r num">{{ '%.0f'|format(s.kwh) }}</td><td class="r num">{{ inr(s.revenue) }}</td></tr>{% endfor %}</tbody></table></div></section>
+  <section class="panel"><h3><span>{{ icon('wallet') }} Payment methods</span></h3>
+    {% for m in methods %}<div class="line-item"><span>{{ m.method|lower|capitalize }} <span class="muted small">{{ m.n }} payments</span></span><strong class="num">{{ inr(m.total) }}</strong></div>{% endfor %}</section>
+</div>
+<div class="grid g-2">
+  <section class="panel"><h3><span>{{ icon('bolt') }} Busiest chargers (30 days)</span></h3>
+    {% for u in top %}<div class="line-item"><div><strong>{{ u.charger_code }}</strong><div class="small muted">{{ u.station_name }}</div></div><div class="num" style="text-align:right">{{ u.utilisation_pct|float }}%<div class="small muted">{{ u.busy_minutes_30d|float|round|int }} min</div></div></div>{% endfor %}</section>
+  <section class="panel"><h3><span>{{ icon('tool') }} Highest maintenance risk</span></h3>
+    {% for r in risk %}<div class="line-item"><div><strong>{{ r.charger_code }}</strong><div class="small muted">{{ r.station_name }}</div></div><div style="text-align:right">{{ badge(r.risk_level) }}<div class="small muted num">score {{ r.risk_score }}</div></div></div>{% endfor %}</section>
+</div>
+<section class="panel"><h3><span>{{ icon('plug') }} Least used chargers</span></h3>
+  {% for u in low %}<div class="line-item"><div><strong>{{ u.charger_code }}</strong> <span class="muted small">{{ u.station_name }}</span></div><div class="num">{{ u.utilisation_pct|float }}% &middot; {{ badge(u.status) }}</div></div>{% endfor %}</section>
+{% endblock %}
+{% block scripts %}<script>
+(function () { if (!window.Chart) return;
+  function mk(id, type, labels, data, color, extra) { new Chart(document.getElementById(id), {type: type, data: {labels: labels, datasets: [{data: data, borderColor: color, backgroundColor: type === 'line' ? 'rgba(78,139,99,.15)' : color, fill: type === 'line', tension: .3, borderRadius: 3, pointRadius: 0}]},
+    options: {maintainAspectRatio: false, plugins: {legend: {display: false}}, scales: {x: {grid: {display: false}, ticks: {maxTicksLimit: 10}}, y: {beginAtZero: true}}}}); }
+  mk('rd', 'line', [{% for r in daily %}{{ r.day.strftime('%d %b')|tojson }},{% endfor %}], [{% for r in daily %}{{ r.revenue }},{% endfor %}], '#2f5d46');
+  mk('hr', 'bar', [{% for r in hours %}"{{ r.h }}:00",{% endfor %}], [{% for r in hours %}{{ r.n }},{% endfor %}], '#6b9a7c');
+})();</script>{% endblock %}

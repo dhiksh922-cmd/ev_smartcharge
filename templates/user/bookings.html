@@ -1,0 +1,20 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import icon, badge, inr %}
+{% block title %}Bookings - EV SmartCharge{% endblock %}
+{% block heading %}Bookings{% endblock %}
+{% block content %}
+<section class="panel">
+  <h3><span>{{ icon('calendar') }} Your reservations</span><a class="btn btn-primary btn-sm" href="{{ url_for('stations') }}">{{ icon('map') }}Find a station to book</a></h3>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Station</th><th>Charger</th><th>Vehicle</th><th class="r">Estimate</th><th>Status</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr><td class="num">{{ r.start_time|dt }}<div class="small muted">{{ ((r.end_time - r.start_time).total_seconds() / 60)|int }} min, to {{ r.target_pct }}%</div></td>
+          <td><a href="{{ url_for('station_detail', sid=r.station_id) }}">{{ r.station_name }}</a><div class="small muted">{{ r.city }}</div></td>
+          <td>{{ r.charger_code }}<div class="small muted">{{ r.connector_type }} &middot; {{ r.power_kw|float|round|int }} kW</div></td>
+          <td>{{ r.vehicle }}</td><td class="r num">{{ inr(r.est_cost) }}</td><td>{{ badge(r.status) }}</td>
+          <td class="r">{% if r.status == 'BOOKED' and r.end_time > now %}<form method="post" action="{{ url_for('cancel_booking', rid=r.reservation_id) }}" onsubmit="return confirm('Cancel this booking?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Cancel</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty"><strong>No bookings yet</strong>Pick a station and reserve a slot to skip the wait.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endblock %}
